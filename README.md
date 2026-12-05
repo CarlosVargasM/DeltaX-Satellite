@@ -10,7 +10,7 @@ La [evaluación de Watched Earth](docs/evaluacion-watched-earth.md) fija la revi
 | --- | --- |
 | Investigar el código fuente, la licencia MIT y las dependencias | OK |
 | Reproducir la instalación, las pruebas y el servidor local de Watched Earth | OK |
-| Resolver la compilación de producción del proyecto fuente | Pendiente |
+| Verificar compilación de producción con los ajustes documentados | OK |
 | Portar el motor orbital SGP4 y sus pruebas | Pendiente |
 | Adaptar las consultas, la cobertura y la nubosidad a las fincas. Verificar en San Carlos Dos | Pendiente |
 | Adaptar el globo 3D y las animaciones a la identidad DeltaX | Pendiente |
