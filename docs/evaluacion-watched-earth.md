@@ -26,7 +26,7 @@ Usar Watched Earth como base de código para el motor orbital y el globo 3D. Por
 - Instalación del archivo de bloqueo con Node.js 24 mediante `npm ci --ignore-scripts`, exitosa.
 - `npm test`, 1.238 pruebas aprobadas en 106 archivos.
 - Inicio local de Vite y respuesta HTTP 200 de la página inicial, verificados. Queda pendiente la validación visual del globo.
-- `npm run build`, bloqueado en TypeScript por el tipo `WebAssembly` en `api/_lib/bundled.ts` y `api/_lib/ogRender.ts`. El fallo corresponde a módulos de tarjetas compartidas. Queda pendiente una compilación de producción reproducible.
+- `npm run build`, bloqueado en TypeScript por el tipo `WebAssembly` en `api/_lib/bundled.ts` y `api/_lib/ogRender.ts`. El fallo corresponde a módulos de tarjetas compartidas. Al añadir `DOM` a `compilerOptions.lib` en `tsconfig.node.json` en la copia local, TypeScript y ambos empaquetados Vite completaron. El ejecutable `tsx` falló al abrir un socket local en este entorno. La ejecución equivalente `node --import tsx scripts/build-seo.ts` completó y generó 2.087 páginas. El ajuste se verificó en la copia de auditoría.
 
 ## Secuencia de implementación y verificación
 
