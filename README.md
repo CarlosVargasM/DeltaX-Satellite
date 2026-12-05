@@ -2,6 +2,10 @@
 
 Monitoreo satelital de fincas basado en Watched Earth.
 
+## Aplicación
+
+La [aplicación web](app/README.md) permite abrir el globo 3D, cargar una finca en GeoJSON, consultar escenas Sentinel-2 y ver trayectorias orbitales estimadas con el catálogo de referencia. La interfaz sigue la paleta de DeltaX FTW revisión 07.
+
 ## Proyecto fuente
 
 La [evaluación de Watched Earth](docs/evaluacion-watched-earth.md) fija la revisión estudiada, describe qué código se puede reutilizar y qué debe adaptarse para fincas, y registra los resultados de instalación, pruebas y compilación.
@@ -11,9 +15,11 @@ La [evaluación de Watched Earth](docs/evaluacion-watched-earth.md) fija la revi
 | Investigar el código fuente, la licencia MIT y las dependencias | OK |
 | Reproducir la instalación, las pruebas y el servidor local de Watched Earth | OK |
 | Verificar compilación de producción con los ajustes documentados | OK |
-| Portar el motor orbital SGP4 y sus pruebas | Pendiente |
-| Adaptar las consultas, la cobertura y la nubosidad a las fincas. Verificar en San Carlos Dos | Pendiente |
-| Adaptar el globo 3D y las animaciones a la identidad DeltaX | Pendiente |
+| Portar el motor orbital SGP4 y sus pruebas | OK |
+| Validar carga local y cálculo de referencia en San Carlos Dos, PILOT-10HA | OK. Tres sobrevuelos estimados | 
+| Validar catálogo externo, cobertura y nubosidad dentro de San Carlos Dos | Pendiente |
+| Globo 3D y panel de resultados con identidad DeltaX | OK |
+| Animación histórica y pronósticos con catálogo actualizado | Pendiente |
 
 La utilidad de consulta histórica es una prueba técnica de acceso a Sentinel-2 por polígono.
 
