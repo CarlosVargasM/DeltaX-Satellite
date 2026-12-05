@@ -174,8 +174,11 @@ search.onsubmit = async event => {
     });
     if (!response.ok) throw new Error('Earth Search respondió HTTP '+response.status+'.');
     const page = await response.json();
+    const matched = page.numberMatched ?? page.context?.matched;
+    const hasMore = Number.isInteger(matched) ? matched > page.features.length
+      : page.links?.some((link: { rel: string }) => link.rel === 'next');
     status.textContent = page.features.length+' escenas listadas · Nubosidad de la escena completa.'
-      + (page.links?.some((link:{rel:string}) => link.rel === 'next') ? ' Hay más resultados. Reduce el intervalo.' : '');
+      + (hasMore ? ' El catálogo indica más páginas. Reduce el intervalo.' : '');
     for (const feature of page.features) {
       const cloud = feature.properties['eo:cloud_cover'];
       addResult(date(feature.properties.datetime)+' · '+feature.id+' · Nubes: '+(typeof cloud === 'number' ? cloud.toFixed(1)+' %' : 'sin dato'));
