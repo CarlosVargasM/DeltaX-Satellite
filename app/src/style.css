@@ -31,3 +31,8 @@ button:disabled{opacity:.55;cursor:wait}
 #results li > div{display:grid;gap:6px}
 #results [role=status]{color:#b6c8be;font-size:13px}
 #results [role=status]:empty{display:none}
+#scene-preview:not([hidden]){position:absolute;inset:0;margin:0;padding:64px 16px 37px;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:10px}
+#scene-preview img,#scene-preview canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;align-self:center;cursor:auto}
+#scene-preview figcaption{color:#dcece1;text-align:center}
+
+[hidden]{display:none!important}

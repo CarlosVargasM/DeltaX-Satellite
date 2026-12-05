@@ -123,6 +123,78 @@ try { globe = initGlobe(); } catch {
 }
 get('center').onclick = () => globe?.center();
 
+const scenePreview = get('scene-preview');
+const sceneImage = get<HTMLImageElement>('scene-image');
+const sceneRaster = get<HTMLCanvasElement>('scene-raster');
+const sceneCaption = get('scene-caption');
+let previewRequest: AbortController | undefined;
+
+function showGlobe() {
+  previewRequest?.abort();
+  sceneImage.onload = sceneImage.onerror = null;
+  sceneImage.removeAttribute('src');
+  scenePreview.hidden = true;
+  get('world').hidden = false;
+  get('view-globe').hidden = true;
+  get('center').hidden = false;
+}
+get('view-globe').onclick = showGlobe;
+
+function stacAsset(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function openScene(label: string, thumbnail?: string, visual?: string) {
+  previewRequest?.abort();
+  const request = new AbortController();
+  previewRequest = request;
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
+  get('world').hidden = true;
+  get('center').hidden = true;
+  get('view-globe').hidden = false;
+  scenePreview.hidden = false;
+  sceneImage.onload = sceneImage.onerror = null;
+  sceneImage.hidden = sceneRaster.hidden = true;
+  sceneImage.removeAttribute('src');
+  sceneCaption.textContent = 'Cargando vista de '+label+'…';
+  const loaded = () => { sceneCaption.textContent = label+' · Escena completa · Copernicus Sentinel‑2'; };
+  const rasterFallback = async () => {
+    try {
+      if (!visual) throw new Error('Vista de escena no disponible.');
+      const { drawScene } = await import('./scene-preview');
+      // A separate canvas prevents an older request from replacing the selected scene.
+      const frame = document.createElement('canvas');
+      await drawScene(visual, frame, signal);
+      if (request.signal.aborted) return;
+      sceneRaster.width = frame.width;
+      sceneRaster.height = frame.height;
+      sceneRaster.getContext('2d')?.drawImage(frame, 0, 0);
+      sceneRaster.hidden = false;
+      loaded();
+    } catch {
+      if (!request.signal.aborted) sceneCaption.textContent = 'Vista de la escena no disponible · '+label;
+    }
+  };
+  if (thumbnail) {
+    sceneImage.alt = 'Vista de la escena '+label;
+    sceneImage.onload = () => {
+      if (request.signal.aborted) return;
+      sceneImage.hidden = false;
+      loaded();
+    };
+    sceneImage.onerror = rasterFallback;
+    sceneImage.src = thumbnail;
+  } else {
+    await rasterFallback();
+  }
+}
+
 parcelInput.onchange = async () => {
   const file = parcelInput.files?.[0];
   if (!file) return;
@@ -132,6 +204,7 @@ parcelInput.onchange = async () => {
     parcel = candidate;
     get('area').textContent = file.name;
     results.replaceChildren();
+    showGlobe();
     globe?.show();
     globe?.center();
     status.textContent = 'Polígono cargado.';
@@ -162,6 +235,7 @@ search.onsubmit = async event => {
   event.preventDefault();
   const submit = search.querySelector<HTMLButtonElement>('button[type=submit]')!;
   results.replaceChildren();
+  showGlobe();
   globe?.show();
   submit.disabled = passButton.disabled = parcelInput.disabled = true;
   status.textContent = 'Consultando Earth Search…';
@@ -186,6 +260,15 @@ search.onsubmit = async event => {
       const title = document.createElement('div');
       title.textContent = 'Hora de catálogo: '+date(feature.properties.datetime)+' · '+feature.id;
       result.append(title);
+      const thumbnail = stacAsset(feature.assets?.thumbnail?.href);
+      const visual = stacAsset(feature.assets?.visual?.href);
+      if (thumbnail || visual) {
+        const preview = document.createElement('button');
+        preview.type = 'button';
+        preview.textContent = 'Ver imagen Sentinel-2';
+        preview.onclick = () => void openScene(feature.id+' · '+date(feature.properties.datetime), thumbnail, visual);
+        result.append(preview);
+      }
       const archiveTime = Date.parse(feature.properties.datetime);
       const capture = {
         collection: 'sentinel-2-l2a' as const,
@@ -208,7 +291,7 @@ search.onsubmit = async event => {
           const track = document.createElement('button');
           track.type = 'button';
           track.textContent = 'Ver trayectoria estimada';
-          track.onclick = () => globe?.show(pass.track);
+          track.onclick = () => { showGlobe(); globe?.show(pass.track); };
           orbit.textContent = 'Sobrevuelo estimado: '+date(pass.tClosest)+' · NORAD '+pass.norad+
             ' · Época orbital: '+date(rowEpochMs(row));
           result.append(orbit, track);
@@ -265,6 +348,7 @@ search.onsubmit = async event => {
 
 passButton.onclick = () => {
   results.replaceChildren();
+  showGlobe();
   globe?.show();
   const {lat,lon} = referenceCenter(parcel);
   const targets = catalog.sats.filter(sat => /^SENTINEL-2|^LANDSAT [89]/i.test(sat.name)).flatMap(sat => {

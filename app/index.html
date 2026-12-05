@@ -8,9 +8,17 @@
 <body>
   <header><strong>DeltaX</strong><span>Satellite</span></header>
   <main>
-    <section class="map" aria-label="Globo terrestre 3D">
+    <section class="map" aria-label="Vista satelital">
       <div id="world"></div>
-      <div class="map-tools"><button id="center" type="button">Centrar área</button></div>
+      <figure id="scene-preview" hidden>
+        <img id="scene-image" alt="" hidden>
+        <canvas id="scene-raster" hidden></canvas>
+        <figcaption id="scene-caption" aria-live="polite"></figcaption>
+      </figure>
+      <div class="map-tools">
+        <button id="center" type="button">Centrar finca</button>
+        <button id="view-globe" type="button" hidden>Volver al globo 3D</button>
+      </div>
       <small class="credit">Textura modificada de <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
     </section>
     <aside class="panel">
