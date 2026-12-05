@@ -1,0 +1,17 @@
+# DeltaX-Satellite
+
+Aplicación de observación satelital. La aplicación inicia con un polígono de demostración. Se puede cargar un Polygon o MultiPolygon GeoJSON desde la interfaz.
+
+```sh
+npm ci
+npm run dev
+npm run build
+npm test
+```
+
+Requiere Node.js 22.12 o posterior. La consulta de imágenes transmite la geometría a Element 84 Earth Search. La nubosidad listada corresponde a toda la escena y la selección devuelve escenas intersectadas. La consulta orbital está separada: usa un punto de referencia y la última semana del catálogo de muestra incluido. El filtrado de cobertura y nubes dentro de la finca y los pronósticos con un catálogo actualizado quedan pendientes.
+
+## Procedencia
+
+- Motor orbital, utilidades, catálogo curado de prueba y pruebas de sobrevuelos de [Watched Earth, revisión 5b9cbd2](https://github.com/dev-Armaan/satellites/tree/5b9cbd240fbbcd5c91f5302841ee000e4f564037), por Armaan Gupta. Se conserva la [licencia MIT](LICENSE-WATCHED-EARTH). El catálogo incluye los objetos con nombre en la revisión y procede de CelesTrak GP, con observaciones de US Space Force.
+- Textura de [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modificada por Watched Earth mediante remuestreo y recodificación.

@@ -1,0 +1,209 @@
+import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { getRow, ingestCatalog } from './engine/catalog';
+import { findPasses, passTargetFor } from './engine/passes';
+import { latLonToWorld } from './lib/geo';
+import catalogData from '../public/data/catalog.json';
+import type { CatalogFile } from './types';
+import './style.css';
+
+type Position = [number, number];
+type Parcel = { type: 'Polygon'; coordinates: Position[][] } | { type: 'MultiPolygon'; coordinates: Position[][][] };
+const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const status = get('status');
+const results = get('results');
+const from = get<HTMLInputElement>('from');
+const to = get<HTMLInputElement>('to');
+const passButton = get<HTMLButtonElement>('passes');
+const search = get<HTMLFormElement>('search');
+const parcelInput = get<HTMLInputElement>('parcel');
+let parcel: Parcel = {type:'Polygon', coordinates:[[[-89.23,13.67],[-89.19,13.67],[-89.19,13.71],[-89.23,13.71],[-89.23,13.67]]]};
+const url = (path: string) => import.meta.env.BASE_URL + path;
+const catalog = ingestCatalog(catalogData as CatalogFile);
+const end = new Date(catalog.fetchedAt).toISOString().slice(0,10);
+const start = new Date(Date.parse(end) - 6 * 86_400_000).toISOString().slice(0,10);
+from.value = start;
+to.value = end;
+
+function rings(shape: Parcel) {
+  return shape.type === 'Polygon' ? shape.coordinates : shape.coordinates.flat();
+}
+
+function isPosition(value: unknown): value is Position {
+  return Array.isArray(value) && value.length >= 2 && value.every(Number.isFinite)
+    && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
+}
+
+function readGeometry(value: unknown): Parcel {
+  const input = value as { type?: string; geometry?: unknown; coordinates?: unknown };
+  const shape = (input?.type === 'Feature' ? input.geometry : input) as Parcel;
+  if (!shape || !['Polygon', 'MultiPolygon'].includes(shape.type)) throw new Error('Carga un Polygon o MultiPolygon GeoJSON.');
+  const polygons = shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates;
+  if (!Array.isArray(polygons) || !polygons.length || !polygons.every(polygon =>
+    Array.isArray(polygon) && polygon.length && polygon.every(ring =>
+      Array.isArray(ring) && ring.length >= 4 && ring.every(isPosition)
+      && ring[0][0] === ring[ring.length-1][0] && ring[0][1] === ring[ring.length-1][1]))) {
+    throw new Error('El GeoJSON requiere coordenadas válidas y anillos cerrados.');
+  }
+  return shape;
+}
+
+const worldPoint = (lat: number, lon: number, radius = 1.003) => latLonToWorld(lat, lon, radius);
+function referenceCenter(shape: Parcel) {
+  const exterior = shape.type === 'Polygon' ? shape.coordinates[0] : shape.coordinates[0][0];
+  const vector = exterior.slice(0, -1).reduce((sum, [lon, lat]) => sum.add(worldPoint(lat,lon,1)), new Vector3());
+  if (vector.lengthSq() < 1e-10) throw new Error('La geometría no permite elegir un centro de referencia.');
+  vector.normalize();
+  return { vector, lat: Math.asin(vector.y) * 180 / Math.PI, lon: Math.atan2(-vector.z, vector.x) * 180 / Math.PI };
+}
+
+function initGlobe() {
+  const host = get('world');
+  const scene = new Scene();
+  scene.background = new Color('#18221e');
+  const camera = new PerspectiveCamera(36, 1, .0001, 50);
+  const renderer = new WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  host.append(renderer.domElement);
+  const controls = new OrbitControls(camera,renderer.domElement);
+  controls.enablePan = false;
+  controls.minDistance = 1.004;
+  controls.maxDistance = 7;
+  const material = new MeshBasicMaterial({color:'#608371'});
+  const earth = new Mesh(new SphereGeometry(1,80,48),material);
+  scene.add(earth);
+  new TextureLoader().load(url('textures/earth-day-1k.webp'), texture => {
+    texture.colorSpace = SRGBColorSpace;
+    material.color.set('#ffffff');
+    material.map = texture;
+    material.needsUpdate = true;
+    draw();
+  });
+  const lines: Line[] = [];
+  const draw = () => renderer.render(scene,camera);
+  function addLine(points: Vector3[], color: string) {
+    const line = new Line(new BufferGeometry().setFromPoints(points),new LineBasicMaterial({color}));
+    scene.add(line);
+    lines.push(line);
+  }
+  function center(distance = 1.008) {
+    camera.position.copy(referenceCenter(parcel).vector.multiplyScalar(distance));
+    controls.update();
+    draw();
+  }
+  function show(track: {lat:number;lon:number}[] = []) {
+    for (const line of lines.splice(0)) {
+      scene.remove(line);
+      line.geometry.dispose();
+      (line.material as LineBasicMaterial).dispose();
+    }
+    for (const ring of rings(parcel)) addLine(ring.map(([lon,lat]) => worldPoint(lat,lon)), '#f3ca73');
+    if (track.length) addLine(track.map(({lat,lon}) => worldPoint(lat,lon,1.012)), '#80daa0');
+    draw();
+  }
+  new ResizeObserver(() => {
+    const {clientWidth:w,clientHeight:h} = host;
+    if (!w || !h) return;
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w,h,false);
+    draw();
+  }).observe(host);
+  controls.addEventListener('change',draw);
+  center(2.8);
+  show();
+  return {center,show};
+}
+
+let globe: ReturnType<typeof initGlobe> | undefined;
+try { globe = initGlobe(); } catch {
+  get('world').textContent = 'La vista 3D requiere WebGL. Las consultas siguen disponibles.';
+  get<HTMLButtonElement>('center').disabled = true;
+}
+get('center').onclick = () => globe?.center();
+
+parcelInput.onchange = async () => {
+  const file = parcelInput.files?.[0];
+  if (!file) return;
+  try {
+    const candidate = readGeometry(JSON.parse(await file.text()));
+    referenceCenter(candidate);
+    parcel = candidate;
+    get('area').textContent = file.name;
+    results.replaceChildren();
+    globe?.show();
+    globe?.center();
+    status.textContent = 'Polígono cargado.';
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'No se pudo leer el polígono.';
+    parcelInput.value = '';
+  }
+};
+
+function interval() {
+  const first = Date.parse(from.value);
+  const last = Date.parse(to.value) + 86_400_000 - 1;
+  if (!Number.isFinite(first) || !Number.isFinite(last) || last < first) throw new Error('Revisa el intervalo de fechas.');
+  return {first,last};
+}
+
+function date(value: string | number) {
+  return new Intl.DateTimeFormat('es-CL',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(value))+' UTC';
+}
+
+function addResult(content: string | HTMLElement) {
+  const item = document.createElement('li');
+  item.append(content);
+  results.append(item);
+}
+
+search.onsubmit = async event => {
+  event.preventDefault();
+  const submit = search.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  results.replaceChildren();
+  globe?.show();
+  submit.disabled = passButton.disabled = parcelInput.disabled = true;
+  status.textContent = 'Consultando Earth Search…';
+  try {
+    const {first,last} = interval();
+    if (last >= Date.now() + 86_400_000) throw new Error('El catálogo histórico admite fechas hasta hoy.');
+    const response = await fetch('https://earth-search.aws.element84.com/v1/search',{
+      method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20_000),
+      body:JSON.stringify({collections:['sentinel-2-l2a'],intersects:parcel,
+        datetime:[first,last].map(time => new Date(time).toISOString()).join('/'),limit:100}),
+    });
+    if (!response.ok) throw new Error('Earth Search respondió HTTP '+response.status+'.');
+    const page = await response.json();
+    status.textContent = page.features.length+' escenas listadas · Nubosidad de la escena completa.'
+      + (page.links?.some((link:{rel:string}) => link.rel === 'next') ? ' Hay más resultados. Reduce el intervalo.' : '');
+    for (const feature of page.features) {
+      const cloud = feature.properties['eo:cloud_cover'];
+      addResult(date(feature.properties.datetime)+' · '+feature.id+' · Nubes: '+(typeof cloud === 'number' ? cloud.toFixed(1)+' %' : 'sin dato'));
+    }
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'Falló la consulta.';
+  } finally {
+    submit.disabled = passButton.disabled = parcelInput.disabled = false;
+  }
+};
+
+passButton.onclick = () => {
+  results.replaceChildren();
+  globe?.show();
+  const {lat,lon} = referenceCenter(parcel);
+  const targets = catalog.sats.filter(sat => /^SENTINEL-2|^LANDSAT [89]/i.test(sat.name)).flatMap(sat => {
+    const row = getRow(sat.norad);
+    const target = row && passTargetFor(sat,row);
+    return target ? [target] : [];
+  });
+  const t1 = Date.parse(catalog.fetchedAt);
+  const passes = findPasses(targets,{place:{lat,lon},t0:t1-7*86_400_000,t1});
+  status.textContent = passes.length+' sobrevuelos estimados sobre el punto de referencia. Semana hasta '+date(catalog.fetchedAt)+'.';
+  for (const pass of passes) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = date(pass.tClosest)+' · '+(catalog.byNorad.get(pass.norad)?.name ?? pass.norad);
+    button.onclick = () => globe?.show(pass.track);
+    addResult(button);
+  }
+};
