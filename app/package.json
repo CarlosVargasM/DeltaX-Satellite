@@ -2,7 +2,23 @@
   "name": "deltax-satellite",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "test": "vitest run" },
-  "dependencies": { "satellite.js": "7.1.0", "three": "0.187.0" },
-  "devDependencies": { "@types/three": "0.187.0", "@types/node": "26.6.6", "typescript": "7.0.2", "vite": "8.3.6", "vitest": "5.1.0" }
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "geotiff": "^3.0.5",
+    "polygon-clipping": "^0.15.7",
+    "proj4": "^2.23.0",
+    "satellite.js": "7.1.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.6",
+    "vitest": "5.1.0"
+  }
 }

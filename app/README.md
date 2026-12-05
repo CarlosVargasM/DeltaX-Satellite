@@ -9,7 +9,7 @@ npm run build
 npm test
 ```
 
-Requiere Node.js 22.12 o posterior. La consulta de imágenes transmite la geometría a Element 84 Earth Search. La nubosidad listada corresponde a toda la escena y la selección devuelve escenas intersectadas. La consulta orbital está separada: usa un punto de referencia y la última semana del catálogo de muestra incluido. El filtrado de cobertura y nubes dentro de la finca y los pronósticos con un catálogo actualizado quedan pendientes.
+Requiere Node.js 22.12 o posterior. La consulta de imágenes transmite la geometría a Element 84 Earth Search. La nubosidad listada corresponde a toda la escena y la selección devuelve escenas intersectadas. La consulta orbital está separada: usa un punto de referencia y la última semana del catálogo de muestra incluido. En cada escena con SCL, el botón **Medir dentro de la finca** descarga el GeoTIFF y calcula la cobertura válida, nubes y cirros, sombras de nube y superficie sin datos válidos. Los porcentajes se ponderan por la fracción de cada píxel dentro de la finca en la cuadrícula UTM de la escena. Los pronósticos con un catálogo actualizado quedan pendientes.
 
 ## Procedencia
 

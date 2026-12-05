@@ -28,3 +28,6 @@ button:disabled{opacity:.55;cursor:wait}
 #results li{padding:10px 0;border-top:1px solid #40564a;overflow-wrap:anywhere}
 #results button{width:100%;text-align:left}
 @media(max-width:720px){main{grid-template-columns:1fr;padding:8px;gap:8px}.map{min-height:45dvh}.panel{padding:14px}}
+#results li > div{display:grid;gap:6px}
+#results [role=status]{color:#b6c8be;font-size:13px}
+#results [role=status]:empty{display:none}

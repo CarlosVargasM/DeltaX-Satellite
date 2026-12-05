@@ -5,10 +5,10 @@ import { findPasses, passTargetFor } from './engine/passes';
 import { latLonToWorld } from './lib/geo';
 import catalogData from '../public/data/catalog.json';
 import type { CatalogFile } from './types';
+import type { Parcel } from './parcel-scene';
 import './style.css';
 
 type Position = [number, number];
-type Parcel = { type: 'Polygon'; coordinates: Position[][] } | { type: 'MultiPolygon'; coordinates: Position[][][] };
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = get('status');
 const results = get('results');
@@ -181,7 +181,45 @@ search.onsubmit = async event => {
       + (hasMore ? ' El catálogo indica más páginas. Reduce el intervalo.' : '');
     for (const feature of page.features) {
       const cloud = feature.properties['eo:cloud_cover'];
-      addResult(date(feature.properties.datetime)+' · '+feature.id+' · Nubes: '+(typeof cloud === 'number' ? cloud.toFixed(1)+' %' : 'sin dato'));
+      const result = document.createElement('div');
+      const title = document.createElement('div');
+      title.textContent = date(feature.properties.datetime)+' · '+feature.id;
+      result.append(title);
+      const sceneCloud = document.createElement('small');
+      sceneCloud.textContent = 'Nubes en la escena: '+(typeof cloud === 'number' ? cloud.toFixed(2)+' %' : 'sin dato');
+      result.append(sceneCloud);
+      const asset = feature.assets?.scl?.href;
+      if (typeof asset === 'string' && asset.startsWith('https://')) {
+        const measure = document.createElement('button');
+        measure.type = 'button';
+        measure.textContent = 'Medir dentro de la finca';
+        const detail = document.createElement('div');
+        detail.setAttribute('role', 'status');
+        const queriedParcel = parcel;
+        measure.onclick = async () => {
+          measure.disabled = true;
+          detail.textContent = 'Leyendo clasificación Sentinel-2…';
+          try {
+            const { measureParcel } = await import('./parcel-scene');
+            const response = await fetch(asset, { signal: AbortSignal.timeout(30_000) });
+            if (!response.ok) throw new Error('La capa SCL respondió HTTP '+response.status+'.');
+            const metrics = await measureParcel(queriedParcel, await response.arrayBuffer());
+            const pct = (value: number) => value.toLocaleString('es-CL', {maximumFractionDigits: 2})+' %';
+            detail.textContent = 'Cobertura válida: '+pct(metrics.coverage)+' · Nubes y cirros: '+pct(metrics.cloud)+
+              ' · Sombras de nube: '+pct(metrics.shadow)+' · Sin datos válidos: '+pct(metrics.missing)+
+              ' · Porcentajes respecto del área total de la finca.';
+          } catch (error) {
+            detail.textContent = error instanceof Error ? error.message : 'No se pudo medir la finca.';
+            measure.disabled = false;
+          }
+        };
+        result.append(measure, detail);
+      } else {
+        const detail = document.createElement('p');
+        detail.textContent = 'Esta escena no incluye capa de clasificación SCL.';
+        result.append(detail);
+      }
+      addResult(result);
     }
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Falló la consulta.';
