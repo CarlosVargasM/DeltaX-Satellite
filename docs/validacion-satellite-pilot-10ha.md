@@ -18,3 +18,7 @@ Se recortó localmente la capa original SCL de 20 m en EPSG:32616. Se intersecta
 [Clases SCL de Copernicus](https://s2.pages.eopf.copernicus.eu/msi/s2msi/main/PDFS_ADFS/L2/PDFS_S2_MSI_L2.html). SHA-256 del TIFF SCL: `feb5df03d826f5046a21497a149ba8326b4bb7be92e3d1ce36ab23049f02011f`.
 
 La validación de referencia se ejecutó localmente con áreas geodésicas. El panel web reproduce estos porcentajes a dos decimales con áreas proyectadas en la cuadrícula UTM. La prueba en Chromium utilizó la respuesta archivada de Earth Search y el TIFF original de la escena.
+
+## Asociación orbital de la escena
+
+El motor SGP4 de Watched Earth calculó para el punto de referencia del polígono un máximo acercamiento el 1 de diciembre de 2026 a las 16:29:42.814 UTC, para Sentinel-2C (NORAD 60989). La hora del catálogo fue 16:29:39.882 UTC. La diferencia es de aproximadamente 2,9 s; no expresa la precisión del cálculo. Los elementos orbitales de referencia tienen época 5 de diciembre de 2026 a las 05:18:56.784 UTC. La asociación reutiliza la ventana Sentinel-2 de Watched Earth y compara plataforma y hora; la cobertura de finca se verifica con la huella y SCL.

@@ -1,7 +1,8 @@
 import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { getRow, ingestCatalog } from './engine/catalog';
+import { getRow, ingestCatalog, rowEpochMs } from './engine/catalog';
 import { findPasses, passTargetFor } from './engine/passes';
+import { MATCH_AFTER_MS, MATCH_BEFORE_MS, captureNorad, passForCapture } from './engine/match';
 import { latLonToWorld } from './lib/geo';
 import catalogData from '../public/data/catalog.json';
 import type { CatalogFile } from './types';
@@ -183,8 +184,42 @@ search.onsubmit = async event => {
       const cloud = feature.properties['eo:cloud_cover'];
       const result = document.createElement('div');
       const title = document.createElement('div');
-      title.textContent = date(feature.properties.datetime)+' · '+feature.id;
+      title.textContent = 'Hora de catálogo: '+date(feature.properties.datetime)+' · '+feature.id;
       result.append(title);
+      const archiveTime = Date.parse(feature.properties.datetime);
+      const capture = {
+        collection: 'sentinel-2-l2a' as const,
+        datetime: archiveTime,
+        platform: typeof feature.properties.platform === 'string' ? feature.properties.platform : '',
+      };
+      const norad = captureNorad(capture);
+      const row = norad === undefined ? undefined : getRow(norad);
+      const satellite = norad === undefined ? undefined : catalog.byNorad.get(norad);
+      const target = row && satellite && passTargetFor(satellite, row);
+      const catalogEnd = Date.parse(catalog.fetchedAt);
+      const catalogStart = catalogEnd - 7 * 86_400_000;
+      const t0 = archiveTime - MATCH_BEFORE_MS;
+      const t1 = archiveTime + MATCH_AFTER_MS;
+      const orbit = document.createElement('div');
+      if (row && target && t0 >= catalogStart && t1 <= catalogEnd) {
+        const passes = findPasses([target], { place: referenceCenter(parcel), t0, t1 });
+        const pass = passForCapture(capture, passes);
+        if (pass) {
+          const track = document.createElement('button');
+          track.type = 'button';
+          track.textContent = 'Ver trayectoria estimada';
+          track.onclick = () => globe?.show(pass.track);
+          orbit.textContent = 'Sobrevuelo estimado: '+date(pass.tClosest)+' · NORAD '+pass.norad+
+            ' · Época orbital: '+date(rowEpochMs(row));
+          result.append(orbit, track);
+        } else {
+          orbit.textContent = 'Sin sobrevuelo asociado para el punto de referencia.';
+          result.append(orbit);
+        }
+      } else {
+        orbit.textContent = 'Sin elementos del catálogo de referencia para asociar esta escena.';
+        result.append(orbit);
+      }
       const sceneCloud = document.createElement('small');
       sceneCloud.textContent = 'Nubes en la escena: '+(typeof cloud === 'number' ? cloud.toFixed(2)+' %' : 'sin dato');
       result.append(sceneCloud);
