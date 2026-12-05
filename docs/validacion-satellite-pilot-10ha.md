@@ -17,4 +17,4 @@ Se recortó localmente la capa original SCL de 20 m en EPSG:32616. Se intersecta
 
 [Clases SCL de Copernicus](https://s2.pages.eopf.copernicus.eu/msi/s2msi/main/PDFS_ADFS/L2/PDFS_S2_MSI_L2.html). SHA-256 del TIFF SCL: `feb5df03d826f5046a21497a149ba8326b4bb7be92e3d1ce36ab23049f02011f`.
 
-Esta validación se ejecutó localmente. Su incorporación a la interfaz queda pendiente.
+La validación de referencia se ejecutó localmente con áreas geodésicas. El panel web reproduce estos porcentajes a dos decimales con áreas proyectadas en la cuadrícula UTM. La prueba en Chromium utilizó la respuesta archivada de Earth Search y el TIFF original de la escena.
