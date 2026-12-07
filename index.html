@@ -6,6 +6,7 @@
 <title>DeltaX | Cobertura satelital de parcelas</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.mjs"></script>
+<script type="module" src="catalog.mjs"></script>
 </head>
 <body data-project="Satellite" data-columns="parcela,escena,fecha,sensor,pixeles_parcela,pixeles_validos,pixeles_nube,fuente">
 <main>
@@ -19,10 +20,23 @@
 </div>
 <p>CSV UTF-8 separado por comas, con punto decimal. Encabezados <code>parcela,escena,fecha,sensor,pixeles_parcela,pixeles_validos,pixeles_nube,fuente</code>.</p>
 </form>
-<section aria-label="Resultados">
+<section id="coverage" aria-label="Resultados">
 <output aria-live="polite">Selecciona un archivo para comenzar.</output>
 <div class="scroll"><table hidden><thead></thead><tbody></tbody></table></div>
 <p><button id="download" disabled>Exportar resultados CSV</button></p>
+</section>
+<section id="catalog" aria-labelledby="catalog-title">
+<h2 id="catalog-title">Escenas Sentinel-2 del catálogo</h2>
+<p>Importa la evidencia JSON exportada por MRV. La nubosidad de catálogo corresponde a la escena completa.</p>
+<div class="controls">
+<label>Evidencia STAC<input id="catalog-file" type="file" accept=".json,.geojson,application/json"></label>
+<button id="catalog-load" type="button">Revisar escenas</button>
+<button id="catalog-export" type="button" disabled>Exportar escenas CSV</button>
+</div>
+<p><output id="catalog-status" aria-live="polite"></output></p>
+<div class="scroll"><table id="catalog-results" hidden>
+<thead><tr><th scope="col">Escena</th><th scope="col">Fecha UTC</th><th scope="col">Nubosidad de la escena (%)</th></tr></thead>
+<tbody></tbody></table></div>
 </section>
 </main>
 </body>
