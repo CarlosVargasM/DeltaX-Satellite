@@ -1,9 +1,9 @@
-import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getRow, ingestCatalog, rowEpochMs } from './engine/catalog';
 import { findPasses, passTargetFor } from './engine/passes';
 import { MATCH_AFTER_MS, MATCH_BEFORE_MS, captureNorad, passForCapture } from './engine/match';
-import { latLonToWorld } from './lib/geo';
+import { latLonToWorld, worldToLatLon } from './lib/geo';
 import catalogData from '../public/data/catalog.json';
 import type { CatalogFile } from './types';
 import type { Parcel } from './parcel-scene';
@@ -18,6 +18,13 @@ const to = get<HTMLInputElement>('to');
 const passButton = get<HTMLButtonElement>('passes');
 const search = get<HTMLFormElement>('search');
 const parcelInput = get<HTMLInputElement>('parcel');
+const selectTerritory = get<HTMLButtonElement>('select-territory');
+const country = get<HTMLSelectElement>('country');
+const countryCenters: Record<string, Position> = {'El Salvador':[-89.0,13.7],'República Dominicana':[-70.5,18.9],'Perú':[-75.0,-9.2]};
+let territoryConfirmed = false;
+let selecting = false;
+let firstCorner: Position | undefined;
+function stopSelection() { selecting=false;firstCorner=undefined;selectTerritory.setAttribute('aria-pressed','false'); }
 let parcel: Parcel = {type:'Polygon', coordinates:[[[-89.23,13.67],[-89.19,13.67],[-89.19,13.71],[-89.23,13.71],[-89.23,13.67]]]};
 const url = (path: string) => import.meta.env.BASE_URL + path;
 const catalog = ingestCatalog(catalogData as CatalogFile);
@@ -98,7 +105,7 @@ function initGlobe() {
       line.geometry.dispose();
       (line.material as LineBasicMaterial).dispose();
     }
-    for (const ring of rings(parcel)) addLine(ring.map(([lon,lat]) => worldPoint(lat,lon)), '#f3ca73');
+    if (territoryConfirmed) for (const ring of rings(parcel)) addLine(ring.map(([lon,lat]) => worldPoint(lat,lon)), '#f3ca73');
     if (track.length) addLine(track.map(({lat,lon}) => worldPoint(lat,lon,1.012)), '#80daa0');
     draw();
   }
@@ -111,17 +118,58 @@ function initGlobe() {
     draw();
   }).observe(host);
   controls.addEventListener('change',draw);
-  center(2.8);
+  function focusCountry() {
+    const [lon,lat] = countryCenters[country.value];
+    camera.position.copy(worldPoint(lat,lon,1).multiplyScalar(country.value==='Perú'?1.28:1.10));
+    controls.update();
+    draw();
+  }
+  const ray = new Raycaster();
+  let pointerStart: {x:number;y:number;id:number} | undefined;
+  renderer.domElement.addEventListener('pointerdown', event => {
+    pointerStart={x:event.clientX,y:event.clientY,id:event.pointerId};
+  });
+  renderer.domElement.addEventListener('pointercancel',()=>{pointerStart=undefined;});
+  renderer.domElement.addEventListener('pointerup',event=>{
+    const p=pointerStart;pointerStart=undefined;
+    if(!selecting||!p||p.id!==event.pointerId||Math.hypot(p.x-event.clientX,p.y-event.clientY)>5)return;
+    const box=renderer.domElement.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    ray.setFromCamera(new Vector2((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2),camera);
+    const hit=ray.intersectObject(earth,false)[0];
+    if(!hit)return;
+    const {lat,lon}=worldToLatLon(hit.point);
+    if(!firstCorner){firstCorner=[lon,lat];status.textContent='Selecciona la esquina opuesta del territorio.';return;}
+    const [x,y]=firstCorner;
+    const w=Math.min(x,lon),e=Math.max(x,lon),s=Math.min(y,lat),n=Math.max(y,lat);
+    stopSelection();
+    if(e-w<1e-7||n-s<1e-7||e-w>=180){status.textContent='Rectángulo inválido. Selecciona nuevamente.';return;}
+    parcel={type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]};
+    territoryConfirmed=true;
+    parcelInput.value='';
+    get('area').textContent='Territorio seleccionado · '+country.value;
+    results.replaceChildren();
+    show();center();
+    status.textContent='Territorio confirmado. Selecciona las fechas de consulta.';
+  });
+  focusCountry();
   show();
-  return {center,show};
+  return {center,show,focusCountry};
 }
 
 let globe: ReturnType<typeof initGlobe> | undefined;
 try { globe = initGlobe(); } catch {
   get('world').textContent = 'La vista 3D requiere WebGL. Las consultas siguen disponibles.';
   get<HTMLButtonElement>('center').disabled = true;
+  selectTerritory.disabled = true;
 }
-get('center').onclick = () => globe?.center();
+get('center').onclick = () => territoryConfirmed?globe?.center():globe?.focusCountry();
+selectTerritory.onclick=()=>{
+  if(selecting){stopSelection();status.textContent='Selección cancelada.';return;}
+  showGlobe();selecting=true;firstCorner=undefined;selectTerritory.setAttribute('aria-pressed','true');
+  status.textContent='Selecciona la primera esquina; acerca el globo si es necesario.';
+};
+country.onchange=()=>{stopSelection();territoryConfirmed=false;parcelInput.value='';results.replaceChildren();get('area').textContent='Sin territorio confirmado · '+country.value;showGlobe();globe?.show();globe?.focusCountry();status.textContent='Selecciona el territorio del nuevo país.';};
 
 const scenePreview = get('scene-preview');
 const sceneImage = get<HTMLImageElement>('scene-image');
@@ -202,6 +250,8 @@ parcelInput.onchange = async () => {
     const candidate = readGeometry(JSON.parse(await file.text()));
     referenceCenter(candidate);
     parcel = candidate;
+    territoryConfirmed=true;
+    stopSelection();
     get('area').textContent = file.name;
     results.replaceChildren();
     showGlobe();
@@ -233,11 +283,12 @@ function addResult(content: string | HTMLElement) {
 
 search.onsubmit = async event => {
   event.preventDefault();
+  if(!territoryConfirmed||selecting){status.textContent='Confirma primero un territorio.';return;}
   const submit = search.querySelector<HTMLButtonElement>('button[type=submit]')!;
   results.replaceChildren();
   showGlobe();
   globe?.show();
-  submit.disabled = passButton.disabled = parcelInput.disabled = true;
+  submit.disabled = passButton.disabled = parcelInput.disabled = selectTerritory.disabled = country.disabled = true;
   status.textContent = 'Consultando Earth Search…';
   try {
     const {first,last} = interval();
@@ -342,11 +393,13 @@ search.onsubmit = async event => {
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Falló la consulta.';
   } finally {
-    submit.disabled = passButton.disabled = parcelInput.disabled = false;
+    submit.disabled = passButton.disabled = parcelInput.disabled = country.disabled = false;
+    selectTerritory.disabled = !globe;
   }
 };
 
 passButton.onclick = () => {
+  if(!territoryConfirmed||selecting){status.textContent='Confirma primero un territorio.';return;}
   results.replaceChildren();
   showGlobe();
   globe?.show();
