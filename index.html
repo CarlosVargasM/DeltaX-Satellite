@@ -27,7 +27,19 @@
 </section>
 <section id="catalog" aria-labelledby="catalog-title">
 <h2 id="catalog-title">Escenas Sentinel-2 del catálogo</h2>
-<p>Importa la evidencia JSON exportada por MRV. La nubosidad de catálogo corresponde a la escena completa.</p>
+<p>Consulta directamente el catálogo oficial de Copernicus o importa una evidencia existente. La nubosidad de catálogo corresponde a la escena completa, no a la parcela.</p>
+<div class="controls" aria-label="Consulta directa de metadatos">
+<label>País de referencia<select id="catalog-country"><option>El Salvador</option><option>República Dominicana</option><option>Perú</option></select></label>
+<label>Longitud oeste<input id="catalog-west" type="number" min="-180" max="180" step="any"></label>
+<label>Latitud sur<input id="catalog-south" type="number" min="-90" max="90" step="any"></label>
+<label>Longitud este<input id="catalog-east" type="number" min="-180" max="180" step="any"></label>
+<label>Latitud norte<input id="catalog-north" type="number" min="-90" max="90" step="any"></label>
+<label>Desde<input id="catalog-start" type="date"></label>
+<label>Hasta<input id="catalog-end" type="date"></label>
+<label>Nubosidad máxima de escena (%)<input id="catalog-cloud" type="number" min="0" max="100" value="100"></label>
+<button id="catalog-live" type="button">Consultar Copernicus</button>
+</div>
+<p>La selección del país sirve como referencia; las coordenadas WGS84 delimitan la consulta real. No se descargan imágenes originales.</p>
 <div class="controls">
 <label>Evidencia STAC<input id="catalog-file" type="file" accept=".json,.geojson,application/json"></label>
 <button id="catalog-load" type="button">Revisar escenas</button>
