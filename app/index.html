@@ -17,15 +17,18 @@
       </figure>
       <div class="map-tools">
         <button id="center" type="button">Centrar finca</button>
+        <button id="select-territory" type="button" aria-pressed="false">Seleccionar territorio en el globo</button>
         <button id="view-globe" type="button" hidden>Volver al globo 3D</button>
       </div>
       <small class="credit">Textura modificada de <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
     </section>
     <aside class="panel">
       <h1>Observación satelital</h1>
-      <p id="area">Área de demostración · El Salvador</p>
+      <p id="area">Sin territorio confirmado · El Salvador</p>
       <form id="search">
-        <label>Polígono de la finca <input id="parcel" type="file" accept=".geojson,.json"></label>
+        <label>País de referencia <select id="country"><option>El Salvador</option><option>República Dominicana</option><option>Perú</option></select></label>
+        <label>Polígono GeoJSON (opcional) <input id="parcel" type="file" accept=".geojson,.json"></label>
+        <p>Selecciona dos esquinas en el globo o utiliza un polígono existente. El rectángulo de búsqueda no es un deslinde catastral.</p>
         <div class="dates">
           <label>Desde (UTC) <input id="from" type="date" required></label>
           <label>Hasta (UTC) <input id="to" type="date" required></label>
