@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DeltaX | Cobertura satelital de parcelas</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script type="module" src="territory-map.mjs"></script>
 <script type="module" src="app.mjs"></script>
 <script type="module" src="catalog.mjs"></script>
 </head>
@@ -28,6 +31,9 @@
 <section id="catalog" aria-labelledby="catalog-title">
 <h2 id="catalog-title">Escenas Sentinel-2 del catálogo</h2>
 <p>Consulta directamente el catálogo oficial de Copernicus o importa una evidencia existente. La nubosidad de catálogo corresponde a la escena completa, no a la parcela.</p>
+<div id="catalog-map" style="height:340px;max-width:100%;border-radius:10px" aria-label="Mapa de selección territorial"></div>
+<button type="button" id="catalog-map-select">Seleccionar dos esquinas en el mapa</button>
+<p id="catalog-map-status" aria-live="polite">Selecciona el país y delimita un territorio. El rectángulo no constituye un deslinde catastral.</p>
 <div class="controls" aria-label="Consulta directa de metadatos">
 <label>País de referencia<select id="catalog-country"><option>El Salvador</option><option>República Dominicana</option><option>Perú</option></select></label>
 <label>Longitud oeste<input id="catalog-west" type="number" min="-180" max="180" step="any"></label>
@@ -39,7 +45,7 @@
 <label>Nubosidad máxima de escena (%)<input id="catalog-cloud" type="number" min="0" max="100" value="100"></label>
 <button id="catalog-live" type="button">Consultar Copernicus</button>
 </div>
-<p>La selección del país sirve como referencia; las coordenadas WGS84 delimitan la consulta real. No se descargan imágenes originales.</p>
+<p>La selección del país centra el mapa; el rectángulo elegido delimita la consulta real. No es necesario ingresar coordenadas manualmente. No se descargan imágenes originales.</p>
 <div class="controls">
 <label>Evidencia STAC<input id="catalog-file" type="file" accept=".json,.geojson,application/json"></label>
 <button id="catalog-load" type="button">Revisar escenas</button>
