@@ -36,3 +36,5 @@ button:disabled{opacity:.55;cursor:wait}
 #scene-preview figcaption{color:#dcece1;text-align:center}
 
 [hidden]{display:none!important}
+
+#comparison:not([hidden]){position:absolute;inset:0;margin:0;padding:90px 16px 48px;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;gap:10px}#comparison canvas{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:auto}#comparison label{width:min(100%,430px);text-align:center}#comparison-slider{width:100%}#comparison figcaption{font-size:12px;text-align:center;overflow-wrap:anywhere}#compare-controls{display:grid;gap:8px;margin:10px 0}#compare-controls select{min-width:0;width:100%}

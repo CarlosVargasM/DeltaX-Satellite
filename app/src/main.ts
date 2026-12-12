@@ -20,7 +20,7 @@ const search = get<HTMLFormElement>('search');
 const parcelInput = get<HTMLInputElement>('parcel');
 const selectTerritory = get<HTMLButtonElement>('select-territory');
 const country = get<HTMLSelectElement>('country');
-const countryCenters: Record<string, Position> = {'El Salvador':[-89.0,13.7],'República Dominicana':[-70.5,18.9],'Perú':[-75.0,-9.2]};
+const countryCenters: Record<string, Position> = {'El Salvador':[-89.0,13.7],'República Dominicana':[-70.5,18.9],'Perú':[-75.0,-9.2],'Panamá':[-80,8.6]};
 let territoryConfirmed = false;
 let selecting = false;
 let firstCorner: Position | undefined;
@@ -148,7 +148,7 @@ function initGlobe() {
     territoryConfirmed=true;
     parcelInput.value='';
     get('area').textContent='Territorio seleccionado · '+country.value;
-    results.replaceChildren();
+    results.replaceChildren();clearCompare();
     show();center();
     status.textContent='Territorio confirmado. Selecciona las fechas de consulta.';
   });
@@ -169,16 +169,25 @@ selectTerritory.onclick=()=>{
   showGlobe();selecting=true;firstCorner=undefined;selectTerritory.setAttribute('aria-pressed','true');
   status.textContent='Selecciona la primera esquina; acerca el globo si es necesario.';
 };
-country.onchange=()=>{stopSelection();territoryConfirmed=false;parcelInput.value='';results.replaceChildren();get('area').textContent='Sin territorio confirmado · '+country.value;showGlobe();globe?.show();globe?.focusCountry();status.textContent='Selecciona el territorio del nuevo país.';};
+country.onchange=()=>{stopSelection();territoryConfirmed=false;parcelInput.value='';results.replaceChildren();clearCompare();get('area').textContent='Sin territorio confirmado · '+country.value;showGlobe();globe?.show();globe?.focusCountry();status.textContent='Selecciona el territorio del nuevo país.';};
 
 const scenePreview = get('scene-preview');
 const sceneImage = get<HTMLImageElement>('scene-image');
 const sceneRaster = get<HTMLCanvasElement>('scene-raster');
 const sceneCaption = get('scene-caption');
 let previewRequest: AbortController | undefined;
+let compareRequest:AbortController|undefined;
+const compareControls=get('compare-controls'),comparison=get('comparison'),compareA=get<HTMLSelectElement>('compare-a'),compareB=get<HTMLSelectElement>('compare-b');
+const comparisonSlider=get<HTMLInputElement>('comparison-slider');
+type CompareScene={id:string;label:string;visual:string};
+let compareScenes:CompareScene[]=[];
+function clearCompare(){compareRequest?.abort();compareScenes=[];compareControls.hidden=true;compareA.replaceChildren();compareB.replaceChildren();get('compare-status').textContent='';}
+function addCompare(s:CompareScene){compareScenes.push(s);for(const select of [compareA,compareB])select.add(new Option(s.label,s.id));if(compareScenes.length>1){compareB.selectedIndex=1;compareControls.hidden=false}}
+get('compare-run').onclick=async()=>{const a=compareScenes.find(x=>x.id===compareA.value),b=compareScenes.find(x=>x.id===compareB.value);if(!a||!b||a.id===b.id){get('compare-status').textContent='Selecciona dos escenas distintas.';return}showGlobe();const request=new AbortController();compareRequest=request;const detail=get('compare-status');detail.textContent='Leyendo imágenes georreferenciadas…';try{const {compareVisual,paintComparison}=await import('./compare-visual');const frame=await compareVisual(a.visual,b.visual,parcel,AbortSignal.any([request.signal,AbortSignal.timeout(60000)]));if(request.signal.aborted)return;get('world').hidden=true;get('center').hidden=true;get('view-globe').hidden=false;comparison.hidden=false;comparisonSlider.value='50';const draw=()=>paintComparison(get<HTMLCanvasElement>('comparison-canvas'),frame,Number(comparisonSlider.value));comparisonSlider.oninput=draw;draw();get('comparison-caption').textContent=a.label+' | '+b.label+' · EPSG:'+frame.epsg+' · píxel nativo '+frame.resolution+' m · RGB sin máscara de nubes';detail.textContent='Comparación alineada; fuera del polígono transparente.'}catch(e){if(!request.signal.aborted)detail.textContent=e instanceof Error?e.message:'Comparación no disponible'}};
 
 function showGlobe() {
   previewRequest?.abort();
+  compareRequest?.abort();comparison.hidden=true;comparisonSlider.oninput=null;
   sceneImage.onload = sceneImage.onerror = null;
   sceneImage.removeAttribute('src');
   scenePreview.hidden = true;
@@ -200,6 +209,7 @@ function stacAsset(value: unknown) {
 
 async function openScene(label: string, thumbnail?: string, visual?: string) {
   previewRequest?.abort();
+  compareRequest?.abort();comparison.hidden=true;comparisonSlider.oninput=null;
   const request = new AbortController();
   previewRequest = request;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
@@ -253,7 +263,7 @@ parcelInput.onchange = async () => {
     territoryConfirmed=true;
     stopSelection();
     get('area').textContent = file.name;
-    results.replaceChildren();
+    results.replaceChildren();clearCompare();
     showGlobe();
     globe?.show();
     globe?.center();
@@ -285,7 +295,7 @@ search.onsubmit = async event => {
   event.preventDefault();
   if(!territoryConfirmed||selecting){status.textContent='Confirma primero un territorio.';return;}
   const submit = search.querySelector<HTMLButtonElement>('button[type=submit]')!;
-  results.replaceChildren();
+  results.replaceChildren();clearCompare();
   showGlobe();
   globe?.show();
   submit.disabled = passButton.disabled = parcelInput.disabled = selectTerritory.disabled = country.disabled = true;
@@ -313,6 +323,7 @@ search.onsubmit = async event => {
       result.append(title);
       const thumbnail = stacAsset(feature.assets?.thumbnail?.href);
       const visual = stacAsset(feature.assets?.visual?.href);
+      if(visual)addCompare({id:feature.id,label:date(feature.properties.datetime)+' · '+feature.id,visual});
       if (thumbnail || visual) {
         const preview = document.createElement('button');
         preview.type = 'button';
@@ -400,7 +411,7 @@ search.onsubmit = async event => {
 
 passButton.onclick = () => {
   if(!territoryConfirmed||selecting){status.textContent='Confirma primero un territorio.';return;}
-  results.replaceChildren();
+  results.replaceChildren();clearCompare();
   showGlobe();
   globe?.show();
   const {lat,lon} = referenceCenter(parcel);

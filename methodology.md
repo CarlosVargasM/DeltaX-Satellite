@@ -4,3 +4,5 @@
 - [Watched Earth](app/README.md): motor SGP4, catálogo de elementos de referencia y licencia MIT; órbitas futuras necesitan elementos vigentes. Se conserva textura y atribución. Build 3D en CI, no se declara desplegado hasta verificar.
 - GeoSearch/Clay recuperado de la rama original; no se ejecuta inferencia desde terminal estática.
 - [Estándar territorial](https://github.com/CarlosVargasM/DeltaX-AgroEconomy/blob/main/docs/designs/territorial-standard.json): cuatro países, selección de rectángulo WGS84, no límite oficial de cantón. Consulta transmite geometría pública/declarada al catálogo; no enviar geometría privada sin autorización.
+
+- Comparador visual autorizado (`app/src/compare-visual.ts`): dos COG RGB de Sentinel-2 seleccionados, ventana idéntica en UTM, máscara de polígono/huecos y deslizador. Se rechazan cuadrículas distintas, escenas que no cubran toda el área y rotación no compatible; mosaico/reproyección pendiente. No se interpreta como NDVI ni se eliminan nubes. Se incluye Panamá en selector de la app compilada. Pendiente validar COG reales en navegador y publicación de `app/dist`.
