@@ -1,0 +1,32 @@
+name: Satellite catalogue and orbital verification
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test src/scene-engine.test.mjs
+      - run: node --check terminal.mjs
+      - run: node --input-type=module -e "import {searchScenes} from './src/scene-engine.mjs';let p={type:'Polygon',coordinates:[[[-80,8],[-79.99,8],[-79.99,8.01],[-80,8.01],[-80,8]]]};let r=await searchScenes(p,'2025-01-01','2025-01-31');console.log(r.scenes.length,r.complete);if(!r.scenes.length)throw Error('Sin escenas');"
+  orbital:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: satellite-globe
+          path: app/dist/
