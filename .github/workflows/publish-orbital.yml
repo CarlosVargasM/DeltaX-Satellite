@@ -1,0 +1,34 @@
+name: Publish verified orbital application
+on:
+  workflow_run:
+    workflows: ["Satellite catalogue and orbital verification"]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: orbital-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: satellite-globe
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: orbital
+      - name: Publish compiled application
+        run: |
+          test -f orbital/index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add orbital
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish verified orbital application"
+          git push origin main
