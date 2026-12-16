@@ -198,16 +198,6 @@ function showGlobe() {
 }
 get('view-globe').onclick = showGlobe;
 
-function stacAsset(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 async function openScene(label: string, thumbnail?: string, visual?: string) {
   previewRequest?.abort();
   compareRequest?.abort();comparison.hidden=true;comparisonSlider.oninput=null;
@@ -302,7 +292,7 @@ search.onsubmit = async event => {
   submit.disabled = passButton.disabled = parcelInput.disabled = selectTerritory.disabled = country.disabled = true;
   status.textContent = 'Consultando archivo satelital central DeltaX…';
   try {
-    const {first,last} = interval();
+    const {last} = interval();
     if (last >= Date.now() + 86_400_000) throw new Error('El catálogo histórico admite fechas hasta hoy.');
     const page = await readArchivedScenes(parcel, from.value, to.value);
     status.textContent = page.features.length+' escenas almacenadas en MRV / EarthEngine · '+(page.complete?'Archivos consultados':'Archivo parcial')+' · No acredita cobertura satelital completa.';
