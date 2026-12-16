@@ -11,38 +11,40 @@ from pathlib import Path
 import os
 from urllib.parse import urljoin, urlparse
 
-def archive_endpoint():
-    base=os.environ.get("DELTAX_MRV_API") or os.environ.get("DELTAX_EARTHENGINE_API")
-    if not base:raise RuntimeError("Configure DELTAX_MRV_API or DELTAX_EARTHENGINE_API; external satellite fallback prohibited")
-    return urljoin(base.rstrip("/")+"/","api/satellite/search")
+ARCHIVES = {
+ "DeltaX-MRV":"https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/shared-satellite-archive/data/scenes.json",
+ "DeltaX-EarthEngine":"https://raw.githubusercontent.com/CarlosVargasM/DeltaX-EarthEngine/shared-satellite-archive/data/scenes.json",
+}
 MODEL = "clay-v1.5-cls"
 DIM = 1024
 
-def catalog(bbox, start, end):
+def catalog(bbox,start,end):
     if len(bbox)!=4 or not (-180<=bbox[0]<bbox[2]<=180 and -90<=bbox[1]<bbox[3]<=90):
-        raise ValueError("Invalid bbox [west,south,east,north]")
-    if dt.date.fromisoformat(start)>dt.date.fromisoformat(end):
-        raise ValueError("Invalid date range")
-    payload={"collections":["sentinel-2-l2a"],"bbox":bbox,
-             "datetime":start+"T00:00:00Z/"+end+"T23:59:59Z","limit":100}
-    endpoint=archive_endpoint()
-    url=endpoint
-    seen=set()
-    while url:
-        from urllib.parse import urlparse
-        if urlparse(url).netloc!=urlparse(endpoint).netloc or urlparse(url).scheme!=urlparse(endpoint).scheme:
-            raise ValueError("External satellite pagination blocked")
-        request=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,
-            headers={"Content-Type":"application/json","Accept":"application/geo+json, application/json"})
-        with urllib.request.urlopen(request) as response:
-            page=json.load(response)
-        for f in page["features"]:
-            if f["id"] not in seen:
-                seen.add(f["id"])
-                yield f
-        link=next((x for x in page.get("links",[]) if x.get("rel")=="next"),None)
-        url=link["href"] if link else None
-        payload=({**(payload or {}),**link.get("body",{})} if link and link.get("method","GET").upper()=="POST" else None)
+        raise ValueError("Invalid bbox")
+    if dt.date.fromisoformat(start)>dt.date.fromisoformat(end):raise ValueError("Invalid date interval")
+    def rings(g):
+        return g.get("coordinates",[]) if g.get("type")=="Polygon" else [r for p in g.get("coordinates",[]) for r in p]
+    # Bounding-box screening is explicitly metadata-only, not a parcel coverage measurement.
+    errors=[];success=0
+    for source,url in ARCHIVES.items():
+        try:
+            with urllib.request.urlopen(url) as response:
+                if response.geturl()!=url:raise ValueError("Unexpected redirect")
+                doc=json.load(response)
+            if doc.get("source")!=source:raise ValueError("Unexpected source")
+            success+=1
+            for f in doc["features"]:
+                stamp=f.get("properties",{}).get("datetime","")[:10]
+                if not start<=stamp<=end:continue
+                pts=[p for r in rings(f.get("geometry",{})) for p in r]
+                if not pts:continue
+                if max(p[0] for p in pts)<bbox[0] or min(p[0] for p in pts)>bbox[2] or max(p[1] for p in pts)<bbox[1] or min(p[1] for p in pts)>bbox[3]:continue
+                yield {**f,"assets":{},"links":[],"archive_source":source,"scope":"Stored scene metadata; bounding box screening only"}
+        except Exception as e:errors.append(source+": "+str(e))
+    if not success:raise RuntimeError("; ".join(errors))
+    if errors:
+        import warnings
+        warnings.warn("; ".join(errors))
 
 def unit(v):
     if len(v)!=DIM or any(not isinstance(x,(float,int)) or not math.isfinite(x) for x in v):

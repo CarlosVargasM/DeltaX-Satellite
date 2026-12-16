@@ -1,12 +1,9 @@
-
-function archiveEndpoint(configured) {
-  const env = typeof process !== 'undefined' ? process.env : {};
-  const base = configured ?? globalThis.DELTAX_MRV_API ?? env.DELTAX_MRV_API ?? globalThis.DELTAX_EARTHENGINE_API ?? env.DELTAX_EARTHENGINE_API;
-  if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV o DeltaX-EarthEngine; sin consulta satelital directa.');
-  return new URL('api/satellite/search', base.replace(/\/?$/, '/')).href;
-}
-const collection = 'sentinel-2-l2a';
-
+// Static read-only archive. No additional server or external satellite provider.
+export const ARCHIVES=Object.freeze([
+ {source:'DeltaX-MRV',url:'https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/shared-satellite-archive/data/scenes.json'},
+ {source:'DeltaX-EarthEngine',url:'https://raw.githubusercontent.com/CarlosVargasM/DeltaX-EarthEngine/shared-satellite-archive/data/scenes.json'}
+]);
+const collection='sentinel-2-l2a';
 function isPosition(point) {
   return Array.isArray(point) && point.length >= 2 &&
     point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
@@ -55,69 +52,32 @@ function sceneMetadata(scene) {
   };
 }
 
-export async function searchScenes(input, from, to, { fetchPage = fetch, archiveBase } = {}) {
-  const intersects = parcelGeometry(input);
-  const start = startOfDay(from);
-  const end = startOfDay(to) + 86_400_000 - 1;
-  if (start > end) throw new Error('La fecha inicial debe preceder o coincidir con la final.');
-  if (end >= startOfDay(new Date().toISOString().slice(0, 10)) + 86_400_000) {
-    throw new Error('El catálogo histórico admite fechas hasta el día actual en UTC.');
-  }
-  const endpoint = archiveEndpoint(archiveBase);
 
-  const datetime = [start, end].map(time => new Date(time).toISOString()).join('/');
-  const query = { collections: [collection], intersects, datetime, limit: 100 };
-  const scenes = new Map();
-  let next = { url: endpoint, method: 'POST', body: query };
-  let pages = 0;
-  let source = null;
-  const visited = new Set();
-  while (next) {
-    const key = JSON.stringify(next);
-    if (visited.has(key)) throw new Error('Paginación repetida en el archivo central.');
-    visited.add(key);
-    const response = await fetchPage(next.url, {
-      method: next.method,
-      headers: next.body ? { 'Content-Type': 'application/json' } : undefined,
-      body: next.body ? JSON.stringify(next.body) : undefined,
-      redirect: 'error',
-    });
-    if (!response.ok) throw new Error('DeltaX-MRV respondió HTTP ' + response.status + '.');
-    const page = await response.json();
-    if (page.source && !['DeltaX-MRV','DeltaX-EarthEngine'].includes(page.source)) throw new Error('Fuente satelital no autorizada.');
-    source = page.source ?? source;
-    if (!Array.isArray(page.features)) throw new Error('La respuesta del catálogo carece de escenas.');
-    for (const scene of page.features) {
-      const m=sceneMetadata(scene);
-      for (const field of ['sceneClassificationAsset','preview']) {
-        if (m[field] && new URL(m[field],endpoint).origin !== new URL(endpoint).origin) m[field]=null;
-      }
-      scenes.set(scene.id,m);
-    }
-    pages += 1;
-    const link = page.links?.find(item => item.rel === 'next');
-    next = null;
-    if (link) {
-      const url = new URL(link.href, response.url || endpoint);
-      const method = (link.method ?? 'GET').toUpperCase();
-      if (url.origin !== new URL(endpoint).origin || !['GET', 'POST'].includes(method)) {
-        throw new Error('El catálogo devolvió un enlace de paginación inesperado.');
-      }
-      next = {
-        url: url.href,
-        method,
-        body: method === 'POST' ? (link.merge ? { ...query, ...link.body } : link.body) : undefined,
-      };
-    }
-  }
-  return {
-    source: source ?? 'Archivo central DeltaX',
-    endpoint,
-    collection,
-    datetime,
-    queriedAt: new Date().toISOString(),
-    pages,
-    complete: next === null,
-    scenes: [...scenes.values()].sort((a, b) => (a.acquiredAt ?? '').localeCompare(b.acquiredAt ?? '')),
-  };
+const polys=g=>g.type==='Polygon'?[g.coordinates]:g.coordinates;
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const on=(a,b,p)=>Math.abs(cross(a,b,p))<1e-12&&p[0]>=Math.min(a[0],b[0])-1e-12&&p[0]<=Math.max(a[0],b[0])+1e-12&&p[1]>=Math.min(a[1],b[1])-1e-12&&p[1]<=Math.max(a[1],b[1])+1e-12;
+function segments(a,b,c,d){const x=cross(a,b,c),y=cross(a,b,d),z=cross(c,d,a),w=cross(c,d,b);return (x*y<0&&z*w<0)||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b)}
+function ringContains(r,p){let hit=false;for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i];if(on(a,b,p))return 2;if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit}return Number(hit)}
+function inPoly(poly,p){const n=ringContains(poly[0],p);return n===2||n===1&&!poly.slice(1).some(r=>ringContains(r,p)===1)}
+function intersectsGeometry(a,b){return polys(a).some(p=>polys(b).some(q=>{
+ for(const r of p)for(const s of q)for(let i=1;i<r.length;i++)for(let j=1;j<s.length;j++)if(segments(r[i-1],r[i],s[j-1],s[j]))return true;
+ return inPoly(p,q[0][0])||inPoly(q,p[0][0]);
+}));}
+export function centralAsset(value){if(typeof value!=='string')return undefined;try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='raw.githubusercontent.com'&&/^\/CarlosVargasM\/DeltaX-(MRV|EarthEngine)\/shared-satellite-archive\/data\//.test(u.pathname)?u.href:undefined}catch{return undefined}}
+export async function readArchivedScenes(input,from,to,{fetchPage=fetch}={}){
+ const area=parcelGeometry(input),start=startOfDay(from),end=startOfDay(to)+86400000-1;
+ if(start>end)throw Error('La fecha inicial debe preceder a la final.');
+ const outcomes=await Promise.all(ARCHIVES.map(async a=>{try{
+  const r=await fetchPage(a.url,{redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);
+  const p=await r.json();if(p.source!==a.source||!Array.isArray(p.features))throw Error('Procedencia o formato no reconocido');
+  const features=p.features.filter(f=>f.collection===collection&&f.geometry&&Date.parse(f.properties?.datetime)>=start&&Date.parse(f.properties?.datetime)<=end&&intersectsGeometry(area,parcelGeometry(f.geometry))).map(f=>({...f,properties:{...f.properties,archive_source:a.source,archive_scope:p.scope},assets:Object.fromEntries(Object.entries(f.assets??{}).filter(([k,v])=>centralAsset(v?.href))),links:[]}));
+  return {source:a.source,features};
+ }catch(e){return {source:a.source,error:String(e.message??e),features:[]}}}));
+ const features=outcomes.flatMap(o=>o.features).sort((a,b)=>Date.parse(a.properties.datetime)-Date.parse(b.properties.datetime));
+ if(outcomes.every(o=>o.error))throw Error('Archivos centrales no disponibles: '+outcomes.map(o=>o.source+' '+o.error).join('; '));
+ return {type:'FeatureCollection',features,numberMatched:features.length,source:'MRV / EarthEngine',archives:outcomes.map(({source,error})=>({source,error:error??null})),complete:outcomes.every(o=>!o.error),scope:'Solo escenas almacenadas; no acredita cobertura completa ni ausencia de adquisiciones.',links:[]};
+}
+export async function searchScenes(input,from,to,options={}){
+ const r=await readArchivedScenes(input,from,to,options);
+ return {source:r.source,collection,datetime:from+'/'+to,queriedAt:new Date().toISOString(),pages:r.archives.length,complete:r.complete,archives:r.archives,scope:r.scope,scenes:r.features.map(f=>({...sceneMetadata(f),archiveSource:f.properties.archive_source}))};
 }

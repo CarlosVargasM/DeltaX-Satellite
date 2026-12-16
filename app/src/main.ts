@@ -1,3 +1,4 @@
+import { readArchivedScenes, centralAsset as archiveAsset } from '../../src/scene-engine.mjs';
 import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getRow, ingestCatalog, rowEpochMs } from './engine/catalog';
@@ -303,33 +304,15 @@ search.onsubmit = async event => {
   try {
     const {first,last} = interval();
     if (last >= Date.now() + 86_400_000) throw new Error('El catálogo histórico admite fechas hasta hoy.');
-    const cfg=globalThis as typeof globalThis & {DELTAX_MRV_API?:string;DELTAX_EARTHENGINE_API?:string};
-    const base=cfg.DELTAX_MRV_API || import.meta.env.VITE_DELTAX_MRV_API || cfg.DELTAX_EARTHENGINE_API || import.meta.env.VITE_DELTAX_EARTHENGINE_API;
-    if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV o DeltaX-EarthEngine.');
-    const endpoint = new URL('api/satellite/search',base.replace(/\/?$/,'/')).href;
-    const response = await fetch(endpoint,{
-      method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
-      body:JSON.stringify({collections:['sentinel-2-l2a'],intersects:parcel,
-        datetime:[first,last].map(time => new Date(time).toISOString()).join('/'),limit:100}),
-    });
-    if (!response.ok) throw new Error('DeltaX-MRV respondió HTTP '+response.status+'.');
-    const page = await response.json();
-    if (!['DeltaX-MRV','DeltaX-EarthEngine'].includes(page.source)) throw new Error('Fuente satelital no autorizada.');
-    const matched = page.numberMatched ?? page.context?.matched;
-    const hasMore = Number.isInteger(matched) ? matched > page.features.length
-      : page.links?.some((link: { rel: string }) => link.rel === 'next');
-    status.textContent = page.features.length+' escenas listadas · Nubosidad de la escena completa.'
-      + (hasMore ? ' El catálogo indica más páginas. Reduce el intervalo.' : '');
+    const page = await readArchivedScenes(parcel, from.value, to.value);
+    status.textContent = page.features.length+' escenas almacenadas en MRV / EarthEngine · '+(page.complete?'Archivos consultados':'Archivo parcial')+' · No acredita cobertura satelital completa.';
     for (const feature of page.features) {
       const cloud = feature.properties['eo:cloud_cover'];
       const result = document.createElement('div');
       const title = document.createElement('div');
       title.textContent = 'Hora de catálogo: '+date(feature.properties.datetime)+' · '+feature.id;
       result.append(title);
-      const centralAsset = (raw: unknown) => {
-        const candidate=stacAsset(raw);
-        return candidate && new URL(candidate).origin===new URL(endpoint).origin ? candidate : undefined;
-      };
+      const centralAsset = (raw: unknown) => archiveAsset(raw);
       const thumbnail = centralAsset(feature.assets?.thumbnail?.href);
       const visual = centralAsset(feature.assets?.visual?.href);
       if(visual)addCompare({id:feature.id,label:date(feature.properties.datetime)+' · '+feature.id,visual});
