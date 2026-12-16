@@ -12,8 +12,8 @@ import os
 from urllib.parse import urljoin, urlparse
 
 def archive_endpoint():
-    base=os.environ.get("DELTAX_MRV_API")
-    if not base:raise RuntimeError("Configure DELTAX_MRV_API; external satellite fallback prohibited")
+    base=os.environ.get("DELTAX_MRV_API") or os.environ.get("DELTAX_EARTHENGINE_API")
+    if not base:raise RuntimeError("Configure DELTAX_MRV_API or DELTAX_EARTHENGINE_API; external satellite fallback prohibited")
     return urljoin(base.rstrip("/")+"/","api/satellite/search")
 MODEL = "clay-v1.5-cls"
 DIM = 1024

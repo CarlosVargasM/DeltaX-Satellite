@@ -1,3 +1,5 @@
 # Satellite data source
 
 Read satellite observations and scene metadata from DeltaX-MRV or DeltaX-EarthEngine only. The current scene consumers use the MRV read-only SQL archive endpoint. Set DELTAX_MRV_API in the CLI environment or in the browser deployment configuration (globalThis.DELTAX_MRV_API; the Vite application also accepts VITE_DELTAX_MRV_API). Do not point at external STAC or image providers. If the service is unconfigured or has no stored data, report it honestly. Independent orbital element catalogues are reference data, not Earth observation downloads, and remain separate. No public API deployment is implied.
+
+The same archive search contract is also implemented by DeltaX-EarthEngine, which can be selected using DELTAX_EARTHENGINE_API (or VITE_DELTAX_EARTHENGINE_API in the Vite application). Only one configured archive is queried per request; no external satellite fallback. Use the archive corresponding to the available region and period. Browser services require authorized private deployment and cross-origin authentication or same-origin routing.

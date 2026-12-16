@@ -1,7 +1,8 @@
 
 function archiveEndpoint(configured) {
-  const base = configured ?? globalThis.DELTAX_MRV_API ?? (typeof process !== 'undefined' ? process.env.DELTAX_MRV_API : undefined);
-  if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV; sin consulta satelital directa.');
+  const env = typeof process !== 'undefined' ? process.env : {};
+  const base = configured ?? globalThis.DELTAX_MRV_API ?? env.DELTAX_MRV_API ?? globalThis.DELTAX_EARTHENGINE_API ?? env.DELTAX_EARTHENGINE_API;
+  if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV o DeltaX-EarthEngine; sin consulta satelital directa.');
   return new URL('api/satellite/search', base.replace(/\/?$/, '/')).href;
 }
 const collection = 'sentinel-2-l2a';
@@ -69,7 +70,12 @@ export async function searchScenes(input, from, to, { fetchPage = fetch, archive
   const scenes = new Map();
   let next = { url: endpoint, method: 'POST', body: query };
   let pages = 0;
+  let source = null;
+  const visited = new Set();
   while (next) {
+    const key = JSON.stringify(next);
+    if (visited.has(key)) throw new Error('Paginación repetida en el archivo central.');
+    visited.add(key);
     const response = await fetchPage(next.url, {
       method: next.method,
       headers: next.body ? { 'Content-Type': 'application/json' } : undefined,
@@ -78,6 +84,8 @@ export async function searchScenes(input, from, to, { fetchPage = fetch, archive
     });
     if (!response.ok) throw new Error('DeltaX-MRV respondió HTTP ' + response.status + '.');
     const page = await response.json();
+    if (page.source && !['DeltaX-MRV','DeltaX-EarthEngine'].includes(page.source)) throw new Error('Fuente satelital no autorizada.');
+    source = page.source ?? source;
     if (!Array.isArray(page.features)) throw new Error('La respuesta del catálogo carece de escenas.');
     for (const scene of page.features) {
       const m=sceneMetadata(scene);
@@ -103,7 +111,7 @@ export async function searchScenes(input, from, to, { fetchPage = fetch, archive
     }
   }
   return {
-    source: 'DeltaX-MRV',
+    source: source ?? 'Archivo central DeltaX',
     endpoint,
     collection,
     datetime,
