@@ -8,7 +8,13 @@ import sqlite3
 import urllib.request
 from pathlib import Path
 
-STAC = "https://stac.dataspace.copernicus.eu/v1/search"
+import os
+from urllib.parse import urljoin, urlparse
+
+def archive_endpoint():
+    base=os.environ.get("DELTAX_MRV_API")
+    if not base:raise RuntimeError("Configure DELTAX_MRV_API; external satellite fallback prohibited")
+    return urljoin(base.rstrip("/")+"/","api/satellite/search")
 MODEL = "clay-v1.5-cls"
 DIM = 1024
 
@@ -19,15 +25,16 @@ def catalog(bbox, start, end):
         raise ValueError("Invalid date range")
     payload={"collections":["sentinel-2-l2a"],"bbox":bbox,
              "datetime":start+"T00:00:00Z/"+end+"T23:59:59Z","limit":100}
-    url=STAC
+    endpoint=archive_endpoint()
+    url=endpoint
     seen=set()
     while url:
         from urllib.parse import urlparse
-        if urlparse(url).scheme!="https" or urlparse(url).hostname!="stac.dataspace.copernicus.eu":
-            raise ValueError("Non-CDSE pagination blocked")
+        if urlparse(url).netloc!=urlparse(endpoint).netloc or urlparse(url).scheme!=urlparse(endpoint).scheme:
+            raise ValueError("External satellite pagination blocked")
         request=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,
             headers={"Content-Type":"application/json","Accept":"application/geo+json, application/json"})
-        with urllib.request.urlopen(request,timeout=60) as response:
+        with urllib.request.urlopen(request) as response:
             page=json.load(response)
         for f in page["features"]:
             if f["id"] not in seen:

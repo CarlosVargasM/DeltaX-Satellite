@@ -1,5 +1,9 @@
 
-const endpoint = 'https://earth-search.aws.element84.com/v1/search';
+function archiveEndpoint(configured) {
+  const base = configured ?? globalThis.DELTAX_MRV_API ?? (typeof process !== 'undefined' ? process.env.DELTAX_MRV_API : undefined);
+  if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV; sin consulta satelital directa.');
+  return new URL('api/satellite/search', base.replace(/\/?$/, '/')).href;
+}
 const collection = 'sentinel-2-l2a';
 
 function isPosition(point) {
@@ -50,7 +54,7 @@ function sceneMetadata(scene) {
   };
 }
 
-export async function searchScenes(input, from, to, { fetchPage = fetch, maxPages = 10 } = {}) {
+export async function searchScenes(input, from, to, { fetchPage = fetch, archiveBase } = {}) {
   const intersects = parcelGeometry(input);
   const start = startOfDay(from);
   const end = startOfDay(to) + 86_400_000 - 1;
@@ -58,25 +62,30 @@ export async function searchScenes(input, from, to, { fetchPage = fetch, maxPage
   if (end >= startOfDay(new Date().toISOString().slice(0, 10)) + 86_400_000) {
     throw new Error('El catálogo histórico admite fechas hasta el día actual en UTC.');
   }
-  if (!Number.isInteger(maxPages) || maxPages < 1) throw new Error('Límite de páginas inválido.');
+  const endpoint = archiveEndpoint(archiveBase);
 
   const datetime = [start, end].map(time => new Date(time).toISOString()).join('/');
   const query = { collections: [collection], intersects, datetime, limit: 100 };
   const scenes = new Map();
   let next = { url: endpoint, method: 'POST', body: query };
   let pages = 0;
-  while (next && pages < maxPages) {
+  while (next) {
     const response = await fetchPage(next.url, {
       method: next.method,
       headers: next.body ? { 'Content-Type': 'application/json' } : undefined,
       body: next.body ? JSON.stringify(next.body) : undefined,
-      signal: AbortSignal.timeout(20_000),
       redirect: 'error',
     });
-    if (!response.ok) throw new Error('Earth Search respondió HTTP ' + response.status + '.');
+    if (!response.ok) throw new Error('DeltaX-MRV respondió HTTP ' + response.status + '.');
     const page = await response.json();
     if (!Array.isArray(page.features)) throw new Error('La respuesta del catálogo carece de escenas.');
-    for (const scene of page.features) scenes.set(scene.id, sceneMetadata(scene));
+    for (const scene of page.features) {
+      const m=sceneMetadata(scene);
+      for (const field of ['sceneClassificationAsset','preview']) {
+        if (m[field] && new URL(m[field],endpoint).origin !== new URL(endpoint).origin) m[field]=null;
+      }
+      scenes.set(scene.id,m);
+    }
     pages += 1;
     const link = page.links?.find(item => item.rel === 'next');
     next = null;
@@ -94,7 +103,7 @@ export async function searchScenes(input, from, to, { fetchPage = fetch, maxPage
     }
   }
   return {
-    source: 'Element 84 Earth Search v1',
+    source: 'DeltaX-MRV',
     endpoint,
     collection,
     datetime,

@@ -299,16 +299,19 @@ search.onsubmit = async event => {
   showGlobe();
   globe?.show();
   submit.disabled = passButton.disabled = parcelInput.disabled = selectTerritory.disabled = country.disabled = true;
-  status.textContent = 'Consultando Earth Search…';
+  status.textContent = 'Consultando archivo DeltaX-MRV…';
   try {
     const {first,last} = interval();
     if (last >= Date.now() + 86_400_000) throw new Error('El catálogo histórico admite fechas hasta hoy.');
-    const response = await fetch('https://earth-search.aws.element84.com/v1/search',{
-      method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20_000),
+    const base = (globalThis as typeof globalThis & {DELTAX_MRV_API?:string}).DELTAX_MRV_API || import.meta.env.VITE_DELTAX_MRV_API;
+    if (!base) throw new Error('Configure el servicio privado de DeltaX-MRV.');
+    const endpoint = new URL('api/satellite/search',base.replace(/\/?$/,'/')).href;
+    const response = await fetch(endpoint,{
+      method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({collections:['sentinel-2-l2a'],intersects:parcel,
         datetime:[first,last].map(time => new Date(time).toISOString()).join('/'),limit:100}),
     });
-    if (!response.ok) throw new Error('Earth Search respondió HTTP '+response.status+'.');
+    if (!response.ok) throw new Error('DeltaX-MRV respondió HTTP '+response.status+'.');
     const page = await response.json();
     const matched = page.numberMatched ?? page.context?.matched;
     const hasMore = Number.isInteger(matched) ? matched > page.features.length
@@ -321,8 +324,12 @@ search.onsubmit = async event => {
       const title = document.createElement('div');
       title.textContent = 'Hora de catálogo: '+date(feature.properties.datetime)+' · '+feature.id;
       result.append(title);
-      const thumbnail = stacAsset(feature.assets?.thumbnail?.href);
-      const visual = stacAsset(feature.assets?.visual?.href);
+      const centralAsset = (raw: unknown) => {
+        const candidate=stacAsset(raw);
+        return candidate && new URL(candidate).origin===new URL(endpoint).origin ? candidate : undefined;
+      };
+      const thumbnail = centralAsset(feature.assets?.thumbnail?.href);
+      const visual = centralAsset(feature.assets?.visual?.href);
       if(visual)addCompare({id:feature.id,label:date(feature.properties.datetime)+' · '+feature.id,visual});
       if (thumbnail || visual) {
         const preview = document.createElement('button');
@@ -368,7 +375,7 @@ search.onsubmit = async event => {
       const sceneCloud = document.createElement('small');
       sceneCloud.textContent = 'Nubes en la escena: '+(typeof cloud === 'number' ? cloud.toFixed(2)+' %' : 'sin dato');
       result.append(sceneCloud);
-      const asset = feature.assets?.scl?.href;
+      const asset = centralAsset(feature.assets?.scl?.href);
       if (typeof asset === 'string' && asset.startsWith('https://')) {
         const measure = document.createElement('button');
         measure.type = 'button';
