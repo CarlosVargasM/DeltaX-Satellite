@@ -1,0 +1,44 @@
+name: Live orbital verification
+on:
+  push:
+    paths: ['.github/workflows/orbital-live-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm test && npm run build
+        working-directory: app
+      - run: npm install --no-save playwright && npx playwright install chromium
+      - name: Check live browser refresh and observer projection
+        run: |
+          cd app
+          npm run dev -- --host 127.0.0.1 > /tmp/orbital.log 2>&1 &
+          cd ..
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--no-sandbox']});
+          try {
+            const context=await b.newContext({geolocation:{latitude:-33.45,longitude:-70.66},permissions:['geolocation']});
+            const p=await context.newPage();
+            const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            await p.goto('http://127.0.0.1:5173/',{waitUntil:'networkidle'});
+            const response=p.waitForResponse(r=>r.url().includes('celestrak.org/NORAD/elements/gp.php'));
+            await p.getByRole('button',{name:'Actualizar elementos orbitales'}).click();
+            const r=await response;
+            if(!r.ok())throw Error('CelesTrak HTTP '+r.status());
+            await p.getByText(/Catálogo actualizado:/).waitFor();
+            console.log('LIVE_CATALOG',await p.getByText(/Catálogo actualizado:/).textContent());
+            const button=p.getByRole('button',{name:/ubicación|sobre mí|sobre mi/i});
+            await button.first().click();
+            await p.getByText(/objetos geométricamente sobre el horizonte/).waitFor();
+            console.log('OBSERVER',await p.getByText(/objetos geométricamente sobre el horizonte/).textContent());
+            if(errors.length)throw Error(errors.join('; '));
+          } finally {await b.close()}
+          JS
