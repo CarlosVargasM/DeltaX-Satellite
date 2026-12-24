@@ -58,13 +58,13 @@ export async function measureParcel(parcel: Parcel, buffer: ArrayBuffer) {
   const width = right - left;
   const height = bottom - top;
   if (width <= 0 || height <= 0) return { coverage: 0, cloud: 0, shadow: 0, missing: 100 };
-  if (width * height > 250_000) throw new Error('Selecciona una finca más pequeña para el análisis por píxel.');
-
-  const values = await image.readRasters({window: [left, top, right, bottom], samples: [0], interleave: true});
   let valid = 0, cloudy = 0, shaded = 0;
-  for (let row = top; row < bottom; row++) {
-    for (let col = left; col < right; col++) {
-      const code = values[(row - top) * width + col - left];
+  const block = 256;
+  for(let y0=top;y0<bottom;y0+=block) for(let x0=left;x0<right;x0+=block){
+    const x1=Math.min(right,x0+block), y1=Math.min(bottom,y0+block);
+    const values=await image.readRasters({window:[x0,y0,x1,y1],samples:[0],interleave:true});
+    for(let row=y0;row<y1;row++) for(let col=x0;col<x1;col++){
+      const code=values[(row-y0)*(x1-x0)+col-x0];
       if (code < 2 || code > 11) continue;
       const x = originX + col * stepX, y = originY + row * stepY;
       const cell: Pair[] = [[x, y], [x + stepX, y], [x + stepX, y + stepY], [x, y + stepY], [x, y]];
