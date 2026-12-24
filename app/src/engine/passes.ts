@@ -74,7 +74,6 @@ const COARSE_MARGIN_RAD = 0.5 * DEG
 const GOLDEN_TOL_MS = 100
 const EDGE_TOL_MS = 500
 const EDGE_STEP_MS = 15_000
-const EDGE_MAX_MS = 45 * 60_000
 
 // ───────────────────────────── targets ─────────────────────────────
 
@@ -248,17 +247,17 @@ function geometryAt(satrec: SatRec, target: PassTarget, place: LatLon, t: number
 }
 
 /** Entry/exit of the field around a closest approach. Falls back to tClosest when already outside. */
-function fieldEdges(satrec: SatRec, place: LatLon, tClosest: number, fieldKm: number): [number, number] {
+function fieldEdges(satrec: SatRec, place: LatLon, tClosest: number, fieldKm: number, periodMs: number): [number, number] {
   const f = (t: number) => distanceKm(satrec, place, t) - fieldKm
   if (f(tClosest) > 0) return [tClosest, tClosest]
   const edge = (dir: 1 | -1) => {
     let tIn = tClosest
-    for (let dt = EDGE_STEP_MS; dt <= EDGE_MAX_MS; dt += EDGE_STEP_MS) {
-      const t = tClosest + dir * dt
+    for (let dt = EDGE_STEP_MS; ; dt += EDGE_STEP_MS) {
+      const t = tClosest + dir * Math.min(dt, periodMs)
       if (f(t) > 0) return bisectEdge(f, tIn, t)
       tIn = t
+      if(dt >= periodMs) return tIn
     }
-    return tIn
   }
   return [edge(-1), edge(1)]
 }
@@ -271,7 +270,7 @@ function assemblePass(
   g: Geometry,
   verdict: Pass['verdict'],
 ): Pass {
-  const [tStart, tEnd] = fieldEdges(satrec, place, tClosest, g.fieldKm).map(Math.round)
+  const [tStart, tEnd] = fieldEdges(satrec, place, tClosest, g.fieldKm, 86400000 / target.row[ROW.meanMotion]).map(Math.round)
   return {
     id: passId(target.norad, tClosest),
     norad: target.norad,
