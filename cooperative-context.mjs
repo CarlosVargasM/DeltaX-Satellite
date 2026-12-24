@@ -6,16 +6,15 @@ export async function loadMaster(fetcher=fetch){
   if(!response.ok)throw new Error("HTTP "+response.status);
   const rows=await response.json();
   if(!Array.isArray(rows))throw new Error("Invalid master");
-  const gr=await fetcher(GEOMETRY_URL,{cache:"no-store"});
-  if(!gr.ok)throw new Error("Geometry HTTP "+gr.status);
-  const geometry=await gr.json();
+  let geometry={};
+  try{const gr=await fetcher(GEOMETRY_URL,{cache:"no-store"});if(gr.ok)geometry=(await gr.json())??{};}catch{}
   const counts=new Map();
   for(const row of rows)if(typeof row?.id==="string")counts.set(row.id,(counts.get(row.id)||0)+1);
   return rows.filter(row=>typeof row?.id==="string"&&row.id.trim()&&typeof row.name==="string"&&row.name.trim()&&counts.get(row.id)===1).map(row=>{
     const rec=geometry.cooperatives?.[row.id];
     const site=geometry.additional_sites?.[row.id];
-    if(rec&&!site&&rec.cooperative_id===row.id&&rec.target_ha===row.reported_area_ha&&rec.reference)return {...row,reference:rec.reference,geometry_status:"available"};
-    if(site&&!rec&&site.territory_id===row.id&&site.country===row.country&&site.area_ha===row.reported_area_ha&&["Polygon","MultiPolygon"].includes(site.geometry?.type))return {...row,reference:site.reference??null,geometry:site.geometry,geometry_status:"available"};
+    if(rec&&!site&&rec.cooperative_id===row.id&&rec.reference)return {...row,reference:rec.reference,geometry_status:rec.target_ha===row.reported_area_ha?"available":"area_changed"};
+    if(site&&!rec&&site.territory_id===row.id&&site.country===row.country&&["Polygon","MultiPolygon"].includes(site.geometry?.type))return {...row,reference:site.reference??null,geometry:site.geometry,geometry_status:site.area_ha===row.reported_area_ha?"available":"area_changed"};
     return {...row,reference:null,geometry:null,geometry_status:"unavailable"};
   });
 }
@@ -33,10 +32,10 @@ export function applyFields(c,fields,doc=document){
     const el=doc.querySelector(selector);
     if(!el)throw new Error("Missing application control: "+selector);
     const value=c[key];
-    if(value==null)continue;
+    if(value==null){el.value="";el.dispatchEvent(new Event("change",{bubbles:true}));continue;}
     if(el.tagName==="SELECT"){
       const option=Array.from(el.options).find(o=>[String(value),value==="SV"?"SLV":value,value==="SV"?"El Salvador":value].includes(o.value));
-      if(!option)continue;
+      if(!option){el.selectedIndex=-1;el.dispatchEvent(new Event("change",{bubbles:true}));continue;}
       el.value=option.value;
     }else el.value=String(value);
     el.dispatchEvent(new Event("input",{bubbles:true}));
@@ -74,20 +73,20 @@ export function mount(doc=document,fetcher=fetch){
       const applied=applyFields(selected,fields,doc);
       active=selected;
       globalThis.dispatchEvent(new CustomEvent("deltax:cooperative",{detail:active}));
-      status.textContent="Referencia activa: "+active.id;
+      status.textContent=(active.lat==null?"Territorio sin coordenada de referencia: ":"Referencia activa: ")+active.id;
       return applied;
     }catch(e){active=null;status.textContent=e.message;throw e;}
   }
   async function reload(){
     const prior=select.value||new URLSearchParams(location.search).get("cooperative")||"";
-    select.disabled=true;apply.disabled=true;status.textContent="Cargando maestro…";active=null;
+    select.disabled=true;apply.disabled=true;status.textContent="Cargando maestro…";active=null;globalThis.dispatchEvent(new CustomEvent("deltax:cooperative",{detail:null}));
     try{
       rows=await loadMaster(fetcher);
       select.replaceChildren(new Option("Seleccionar / Select",""),...rows.map(r=>new Option(r.name,r.id)));
       select.value=prior;select.disabled=false;show();status.textContent=rows.length+" territorios";
     }catch(e){rows=[];selected=null;select.replaceChildren(new Option("Sin conexión / Unavailable",""));info.textContent="";status.textContent="Maestro no disponible: "+e.message;}
   }
-  select.addEventListener("change",()=>{active=null;show();});
+  select.addEventListener("change",()=>{active=null;globalThis.dispatchEvent(new CustomEvent("deltax:cooperative",{detail:null}));show();});
   apply.addEventListener("click",()=>{try{use()}catch{}});
   refresh.addEventListener("click",reload);
   return reload();
