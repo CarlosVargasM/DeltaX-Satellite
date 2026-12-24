@@ -5,9 +5,12 @@ let end=new Date();$('to').value=end.toISOString().slice(0,10);$('from').value=n
 if(window.L){map=L.map('map').setView(sites[country].slice(1),6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);map.on('click',e=>{if(!selecting)return;if(!first){first=e.latlng;$('extent').textContent='Pulse esquina opuesta.';return}let second=e.latlng,w=Math.min(first.lng,second.lng),east=Math.max(first.lng,second.lng),s=Math.min(first.lat,second.lat),n=Math.max(first.lat,second.lat);if(w===east||s===n)return;polygon={type:'Polygon',coordinates:[[[w,s],[east,s],[east,n],[w,n],[w,s]]]};rect=L.rectangle([[s,w],[n,east]],{color:'#ffb649',fillOpacity:.1}).addTo(map);selecting=false;first=null;$('area').classList.remove('active');$('extent').textContent='Rectángulo WGS84 '+[w,s,east,n].map(x=>x.toFixed(5)).join(' / ')+' · no deslinde oficial.'});new ResizeObserver(()=>map.invalidateSize()).observe($('map'))}
 // Center the existing query view; the user still draws the actual scene-search AOI.
 globalThis.addEventListener("deltax:cooperative",({detail:c})=>{
-  if(c.lat===null||c.lon===null)return;
-  country="SLV";polygon=null;selecting=false;first=null;if(rect&&map){map.removeLayer(rect);rect=null;}reset();
-  document.querySelectorAll("#countries button").forEach(b=>b.classList.toggle("active",b.textContent.trim()==="El Salvador"));
+  clearArea();
+  if(!c){$("territory").value="";return;}
+  const aliases={SV:"SLV",PE:"PER",DO:"DOM",PA:"PAN"};
+  country=aliases[c.country]??c.country;
+  document.querySelectorAll("#countries button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===sites[country]?.[0]));
+  if(c.lat===null||c.lon===null){$("extent").textContent="Sin coordenada de referencia; seleccione un área manualmente.";return;}
   map?.setView([c.lat,c.lon],12);
   $("extent").textContent="Punto "+c.label+" · seleccione el área de consulta.";
 });
