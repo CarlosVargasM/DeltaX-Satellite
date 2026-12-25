@@ -82,7 +82,7 @@ class Store:
         with self.db:
             self.db.execute("INSERT INTO chips VALUES (?,?,?)",(record["id"],json.dumps(meta,allow_nan=False),json.dumps(v,allow_nan=False)))
     def search(self, chip_id, limit=10):
-        if not 1<=limit<=100: raise ValueError("limit 1..100")
+        if limit<1: raise ValueError("limit must be at least 1")
         ref=self.db.execute("SELECT metadata,vector FROM chips WHERE id=?",(chip_id,)).fetchone()
         if ref is None: raise KeyError(chip_id)
         m,v=map(json.loads,ref)
