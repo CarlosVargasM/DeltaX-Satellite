@@ -1,4 +1,4 @@
-import {fromUrl} from 'geotiff';
+import {fromUrl,type GeoTIFF} from 'geotiff';
 import proj4 from 'proj4';
 import type {Parcel} from './parcel-scene';
 type XY=[number,number];
@@ -14,6 +14,23 @@ export function windowPair(a:Grid,b:Grid,points:XY[]){
  const fits=(q:number[],g:Grid)=>q[0]>=0&&q[1]>=0&&q[2]<=g.width&&q[3]<=g.height&&q[2]>q[0]&&q[3]>q[1];
  if(!fits(w,a)||!fits(v,b))throw Error('El área completa debe quedar dentro de ambas escenas; mosaico no disponible.');
  return [w,v];
+}
+// Reads the smallest stored overview that still covers the output, so the area has no size limit.
+export async function readScaled(tiff:Pick<GeoTIFF,'getImage'|'getImageCount'>,grid:Pick<Grid,'width'|'height'>,win:number[],width:number,height:number,signal?:AbortSignal){
+ const base=await tiff.getImage(0);let best=base;
+ for(let i=1,n=await tiff.getImageCount();i<n;i++){
+  const im=await tiff.getImage(i),sx=im.getWidth()/grid.width,sy=im.getHeight()/grid.height;
+  if(im.getSamplesPerPixel()!==base.getSamplesPerPixel()||Math.abs(sx/sy-1)>.01)continue;
+  if(im.getWidth()<best.getWidth()&&(win[2]-win[0])*sx>=width&&(win[3]-win[1])*sy>=height)best=im;
+ }
+ const sx=best.getWidth()/grid.width,sy=best.getHeight()/grid.height;
+ const l=Math.floor(win[0]*sx),t=Math.floor(win[1]*sy),r=Math.min(best.getWidth(),Math.ceil(win[2]*sx)),b=Math.min(best.getHeight(),Math.ceil(win[3]*sy));
+ const data=await best.readRGB({window:[l,t,r,b],signal,interleave:true}),out=new Uint8ClampedArray(width*height*3);
+ for(let y=0;y<height;y++){const row=Math.min(b-t-1,Math.floor((win[1]+(y+.5)*(win[3]-win[1])/height)*sy)-t);
+  for(let x=0;x<width;x++){const col=Math.min(r-l-1,Math.floor((win[0]+(x+.5)*(win[2]-win[0])/width)*sx)-l);
+   for(let k=0;k<3;k++)out[(y*width+x)*3+k]=Number(data[(row*(r-l)+col)*3+k]);
+  }}
+ return out;
 }
 function inside(p:XY,ring:XY[]){let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [x,y]=ring[i],[u,v]=ring[j];if((y>p[1])!==(v>p[1])&&p[0]<(u-x)*(p[1]-y)/(v-y)+x)hit=!hit}return hit}
 export function maskPoint(p:XY,polygons:XY[][][]){return polygons.some(([shell,...holes])=>inside(p,shell)&&!holes.some(h=>inside(p,h)))}
@@ -32,9 +49,9 @@ export async function compareVisual(before:string,after:string,parcel:Parcel,sig
  const source=parcel.type==='Polygon'?[parcel.coordinates]:parcel.coordinates;
  const polygons:XY[][][]=source.map(p=>p.map(r=>r.map(([x,y])=>proj4('EPSG:4326',proj,[x,y]) as XY)));
  const [w,v]=windowPair(g,grids[1],polygons.flat(2));
- const nativeWidth=w[2]-w[0],nativeHeight=w[3]-w[1];if(nativeWidth*nativeHeight>5_000_000)throw Error('Área demasiado extensa para la vista comparativa.');
+ const nativeWidth=w[2]-w[0],nativeHeight=w[3]-w[1];
  const scale=Math.min(1,900/Math.max(nativeWidth,nativeHeight)),width=Math.max(1,Math.round(nativeWidth*scale)),height=Math.max(1,Math.round(nativeHeight*scale));
- const rgb=await Promise.all(images.map((im,i)=>im.readRGB({window:i?v:w,width,height,signal,interleave:true})));
+ const rgb=await Promise.all([a,b].map((tiff,i)=>readScaled(tiff,grids[i],i?v:w,width,height,signal)));
  const buffers=rgb.map(data=>{const out=new Uint8ClampedArray(width*height*4);for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const j=y*width+x,px=g.origin[0]+(w[0]+(x+.5)*nativeWidth/width)*g.step[0],py=g.origin[1]+(w[1]+(y+.5)*nativeHeight/height)*g.step[1];
   if(!maskPoint([px,py],polygons))continue;

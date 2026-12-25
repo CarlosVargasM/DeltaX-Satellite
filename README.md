@@ -25,15 +25,15 @@ La utilidad de consulta histórica es una prueba técnica de acceso a Sentinel-2
 
 ## Prueba técnica de consulta histórica
 
-Con Node.js 22 o posterior y acceso HTTPS a Earth Search:
+Con Node.js 22 o posterior y acceso HTTPS a GitHub:
 
 ```bash
 node src/search-scenes.mjs parcela.geojson 2025-12-01 2025-12-31 > escenas.json
 ```
 
-El archivo debe contener un Polygon, MultiPolygon o Feature con una de esas geometrías, en longitud y latitud WGS84. La consulta envía la geometría a [Element 84 Earth Search](https://github.com/Element84/earth-search). Las fechas incluyen ambos días completos en UTC.
+El archivo debe contener un Polygon, MultiPolygon o Feature con una de esas geometrías, en longitud y latitud WGS84. La consulta lee las escenas archivadas por DeltaX-MRV y DeltaX-EarthEngine y no transmite la geometría. Las fechas incluyen ambos días completos en UTC.
 
-Cada resultado conserva el identificador, la colección, la fecha de captura, la plataforma, la geometría de la escena, el enlace del catálogo y el enlace a la clasificación de píxeles (SCL), cuando están disponibles. `sceneCloudPercent` es la nubosidad de la escena completa. El porcentaje cubierto y la nubosidad dentro de la finca se calcularán en la siguiente etapa. `complete: false` indica que el límite de diez páginas dejó resultados sin consultar.
+Cada resultado conserva el identificador, la colección, la fecha de captura, la plataforma, la geometría de la escena, el enlace del catálogo y el enlace a la clasificación de píxeles (SCL), cuando están disponibles. `sceneCloudPercent` es la nubosidad de la escena completa. El porcentaje cubierto y la nubosidad dentro de la finca se calcularán en la siguiente etapa. `complete: false` indica que no se pudo leer alguno de los dos archivos.
 
 ## Terminal
 [Metodología y fuentes](methodology.md). Catálogo histórico disponible en index.html; globo en app/.
