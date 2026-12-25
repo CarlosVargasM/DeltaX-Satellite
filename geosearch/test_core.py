@@ -26,4 +26,8 @@ class GeoSearchTest(unittest.TestCase):
     def test_checkpoint_mismatch(self):
         self.s.add(self.record("ref",[1])); r=self.record("bad",[1]);r["checkpoint_sha256"]="c"*64
         self.s.add(r);self.assertEqual(self.s.search("ref")["candidates"],[])
+    def test_every_candidate_can_be_requested(self):
+        for i in range(151): self.s.add(self.record(f"c{i:03d}",[1,i/1000]))
+        self.assertEqual(len(self.s.search("c000",limit=150)["candidates"]),150)
+        with self.assertRaises(ValueError): self.s.search("c000",limit=0)
 if __name__=="__main__": unittest.main()
