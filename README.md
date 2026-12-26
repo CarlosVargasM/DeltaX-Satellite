@@ -16,8 +16,8 @@ La [evaluación de Watched Earth](docs/evaluacion-watched-earth.md) fija la revi
 | Reproducir la instalación, las pruebas y el servidor local de Watched Earth | OK |
 | Verificar compilación de producción con los ajustes documentados | OK |
 | Portar el motor orbital SGP4 y sus pruebas | OK |
-| Validar carga local y cálculo de referencia en San Carlos Dos, PILOT-10HA | OK. Tres sobrevuelos estimados | 
-| Validar catálogo externo, cobertura y nubosidad dentro de San Carlos Dos | Pendiente |
+| Validar carga local de un polígono y cálculo de sobrevuelos | OK |
+| Cobertura válida y nubosidad dentro de cada territorio del maestro | OK. Serie mensual de [DeltaX-EarthEngine](https://carlosvargasm.github.io/DeltaX-EarthEngine/) |
 | Globo 3D y panel de resultados con identidad DeltaX | OK |
 | Animación histórica y pronósticos con catálogo actualizado | Pendiente |
 
