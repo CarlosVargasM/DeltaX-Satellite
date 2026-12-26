@@ -32,5 +32,5 @@ Usar Watched Earth como base de código para el motor orbital y el globo 3D. Por
 
 1. Fijar la revisión upstream y reproducir la instalación, compilación, ejecución local y pruebas de referencia.
 2. Portar el motor SGP4 con sus pruebas, registrar la versión del catálogo y reproducir los casos de referencia de Watched Earth.
-3. Validar con un polígono de prueba y el polígono autorizado de San Carlos Dos. Incluir casos de cobertura parcial, límites de escena, píxeles sin datos y escenas múltiples. Contrastar fecha, identificación y huella con el catálogo.
+3. Validar con un polígono de prueba y con los territorios del maestro de DeltaX-MRV. Incluir casos de cobertura parcial, límites de escena, píxeles sin datos y escenas múltiples. Contrastar fecha, identificación y huella con el catálogo.
 4. Adaptar el globo y la animación a las fincas con la identidad DeltaX. Verificar que la interfaz distingue previsión, captura publicada y nubosidad medida.

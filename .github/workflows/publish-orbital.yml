@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Remove the previous build, whose file names change every time
+        run: rm -rf orbital
       - uses: actions/download-artifact@v4
         with:
           name: satellite-globe
