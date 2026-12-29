@@ -38,3 +38,19 @@ button:disabled{opacity:.55;cursor:wait}
 [hidden]{display:none!important}
 
 #comparison:not([hidden]){position:absolute;inset:0;margin:0;padding:90px 16px 48px;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;gap:10px}#comparison canvas{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:auto}#comparison label{width:min(100%,430px);text-align:center}#comparison-slider{width:100%}#comparison figcaption{font-size:12px;text-align:center;overflow-wrap:anywhere}#compare-controls{display:grid;gap:8px;margin:10px 0}#compare-controls select{min-width:0;width:100%}
+
+@media screen{
+
+/* DeltaX Territorial UI v1 — presentation only, no data or model changes. */
+:root{--dx-focus:#e0b64d;--dx-radius:16px}
+button:not(:disabled),a,input,select,textarea{transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--dx-focus);outline-offset:3px}
+button:disabled{cursor:not-allowed}
+button:not(:disabled):active{filter:brightness(.96)}
+table,.value,.metric strong,.metric b,#tiles strong,.answer{font-variant-numeric:tabular-nums}
+button:not(:disabled):hover{border-color:var(--dx-focus)}
+progress{accent-color:var(--dx-focus)}
+@media(prefers-reduced-motion:reduce){button,a,input,select,textarea{transition:none!important}}
+
+body{background:radial-gradient(ellipse at 20% 0,#1c3a31,transparent 50%),#10201b}.map,.panel{border-radius:18px;border-color:#4e7863;box-shadow:0 8px 28px #0003}.map{background:#10231e}header{background:linear-gradient(105deg,#142d25,#213c32)}.map-tools{display:flex;gap:7px;flex-wrap:wrap;right:12px}.map-tools button{background:#183a2de8;border-color:#658f74;border-radius:10px;backdrop-filter:blur(8px)}.map-tools button[aria-pressed=true]{border-color:#f0c56e;color:#fff0c7;box-shadow:0 0 0 2px #ebc36d30}.panel{padding:22px}#results li{border-radius:10px;margin-top:6px;background:#1a3026;padding:10px;border:1px solid #365542}#results button{border-radius:8px}#area{line-height:1.5}#status{border-left:3px solid #6f9b7e;padding:9px 12px;background:#1a3026;border-radius:0 8px 8px 0}#scene-preview img,#scene-preview canvas,#comparison canvas{border-radius:8px}@media(max-width:720px){.panel{padding:14px}.map-tools{left:9px;right:9px;gap:4px;top:9px}}
+}
