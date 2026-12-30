@@ -1,5 +1,5 @@
 import { readArchivedScenes, centralAsset as archiveAsset } from '../../src/scene-engine.mjs';
-import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer } from 'three';
+import { BufferGeometry, Color, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getRow, ingestCatalog, rowEpochMs, compactCatalog, installCatalog } from './engine/catalog';
 import { findPasses, passTargetFor } from './engine/passes';
@@ -90,15 +90,40 @@ function initGlobe() {
   });
   const lines: Line[] = [];
   const draw = () => renderer.render(scene,camera);
+  let cameraFlight = 0;
+  const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+  function stopCamera() {
+    if(cameraFlight) cancelAnimationFrame(cameraFlight);
+    cameraFlight=0;
+  }
+  function moveCamera(target: Vector3, immediate = false) {
+    stopCamera();
+    const origin=camera.position.clone(), fromRadius=origin.length(), toRadius=target.length();
+    if(immediate||motionPreference.matches||fromRadius<1.004||toRadius<1.004){
+      camera.position.copy(target);controls.update();draw();return;
+    }
+    const from=origin.clone().normalize(),to=target.clone().normalize();
+    const rotation=new Quaternion().setFromUnitVectors(from,to);
+    const start=performance.now(),duration=1900;
+    const step=(now:number)=>{
+      const t=Math.min(1,Math.max(0,(now-start)/duration));
+      const easing=t*t*(3-2*t);
+      const direction=from.clone().applyQuaternion(new Quaternion().slerp(rotation,easing)).normalize();
+      const radius=fromRadius+(toRadius-fromRadius)*easing;
+      camera.position.copy(direction.multiplyScalar(Math.max(1.004,radius)));
+      controls.update();draw();
+      if(t<1)cameraFlight=requestAnimationFrame(step);else cameraFlight=0;
+    };
+    cameraFlight=requestAnimationFrame(step);
+  }
+  controls.addEventListener('start',stopCamera);
   function addLine(points: Vector3[], color: string) {
     const line = new Line(new BufferGeometry().setFromPoints(points),new LineBasicMaterial({color}));
     scene.add(line);
     lines.push(line);
   }
   function center(distance = 1.008) {
-    camera.position.copy(referenceCenter(parcel).vector.multiplyScalar(distance));
-    controls.update();
-    draw();
+    moveCamera(referenceCenter(parcel).vector.multiplyScalar(distance));
   }
   function show(track: {lat:number;lon:number}[] = []) {
     for (const line of lines.splice(0)) {
@@ -119,11 +144,9 @@ function initGlobe() {
     draw();
   }).observe(host);
   controls.addEventListener('change',draw);
-  function focusCountry() {
+  function focusCountry(immediate=false) {
     const [lon,lat] = countryCenters[country.value];
-    camera.position.copy(worldPoint(lat,lon,1).multiplyScalar(country.value==='Perú'?1.28:1.10));
-    controls.update();
-    draw();
+    moveCamera(worldPoint(lat,lon,1).multiplyScalar(country.value==='Perú'?1.28:1.10),immediate);
   }
   const ray = new Raycaster();
   let pointerStart: {x:number;y:number;id:number} | undefined;
@@ -153,9 +176,9 @@ function initGlobe() {
     show();center();
     status.textContent='Territorio confirmado. Selecciona las fechas de consulta.';
   });
-  focusCountry();
+  focusCountry(true);
   show();
-  return {center,show,focusCountry};
+  return {center,show,focusCountry,stopCamera};
 }
 
 let globe: ReturnType<typeof initGlobe> | undefined;
@@ -184,7 +207,7 @@ type CompareScene={id:string;label:string;visual:string};
 let compareScenes:CompareScene[]=[];
 function clearCompare(){compareRequest?.abort();compareScenes=[];compareControls.hidden=true;compareA.replaceChildren();compareB.replaceChildren();get('compare-status').textContent='';}
 function addCompare(s:CompareScene){compareScenes.push(s);for(const select of [compareA,compareB])select.add(new Option(s.label,s.id));if(compareScenes.length>1){compareB.selectedIndex=1;compareControls.hidden=false}}
-get('compare-run').onclick=async()=>{const a=compareScenes.find(x=>x.id===compareA.value),b=compareScenes.find(x=>x.id===compareB.value);if(!a||!b||a.id===b.id){get('compare-status').textContent='Selecciona dos escenas distintas.';return}showGlobe();const request=new AbortController();compareRequest=request;const detail=get('compare-status');detail.textContent='Leyendo imágenes georreferenciadas…';try{const {compareVisual,paintComparison}=await import('./compare-visual');const frame=await compareVisual(a.visual,b.visual,parcel,AbortSignal.any([request.signal,AbortSignal.timeout(60000)]));if(request.signal.aborted)return;get('world').hidden=true;get('center').hidden=true;get('view-globe').hidden=false;comparison.hidden=false;comparisonSlider.value='50';const draw=()=>paintComparison(get<HTMLCanvasElement>('comparison-canvas'),frame,Number(comparisonSlider.value));comparisonSlider.oninput=draw;draw();get('comparison-caption').textContent=a.label+' | '+b.label+' · EPSG:'+frame.epsg+' · píxel nativo '+frame.resolution+' m · RGB sin máscara de nubes';detail.textContent='Comparación alineada; fuera del polígono transparente.'}catch(e){if(!request.signal.aborted)detail.textContent=e instanceof Error?e.message:'Comparación no disponible'}};
+get('compare-run').onclick=async()=>{const a=compareScenes.find(x=>x.id===compareA.value),b=compareScenes.find(x=>x.id===compareB.value);if(!a||!b||a.id===b.id){get('compare-status').textContent='Selecciona dos escenas distintas.';return}showGlobe();const request=new AbortController();compareRequest=request;const detail=get('compare-status');detail.textContent='Leyendo imágenes georreferenciadas…';try{const {compareVisual,paintComparison}=await import('./compare-visual');const frame=await compareVisual(a.visual,b.visual,parcel,AbortSignal.any([request.signal,AbortSignal.timeout(60000)]));if(request.signal.aborted)return;globe?.stopCamera();get('world').hidden=true;get('center').hidden=true;get('view-globe').hidden=false;comparison.hidden=false;comparisonSlider.value='50';const draw=()=>paintComparison(get<HTMLCanvasElement>('comparison-canvas'),frame,Number(comparisonSlider.value));comparisonSlider.oninput=draw;draw();get('comparison-caption').textContent=a.label+' | '+b.label+' · EPSG:'+frame.epsg+' · píxel nativo '+frame.resolution+' m · RGB sin máscara de nubes';detail.textContent='Comparación alineada; fuera del polígono transparente.'}catch(e){if(!request.signal.aborted)detail.textContent=e instanceof Error?e.message:'Comparación no disponible'}};
 
 function showGlobe() {
   previewRequest?.abort();
@@ -204,6 +227,7 @@ async function openScene(label: string, thumbnail?: string, visual?: string) {
   const request = new AbortController();
   previewRequest = request;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
+  globe?.stopCamera();
   get('world').hidden = true;
   get('center').hidden = true;
   get('view-globe').hidden = false;
