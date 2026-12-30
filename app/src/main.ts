@@ -69,7 +69,7 @@ function referenceCenter(shape: Parcel) {
 function initGlobe() {
   const host = get('world');
   const scene = new Scene();
-  scene.background = new Color('#18221e');
+  scene.background = new Color('#E5EBDF');
   const camera = new PerspectiveCamera(36, 1, .0001, 50);
   const renderer = new WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -78,7 +78,7 @@ function initGlobe() {
   controls.enablePan = false;
   controls.minDistance = 1.004;
   controls.maxDistance = 7;
-  const material = new MeshBasicMaterial({color:'#608371'});
+  const material = new MeshBasicMaterial({color:'#6F8F5E'});
   const earth = new Mesh(new SphereGeometry(1,80,48),material);
   scene.add(earth);
   new TextureLoader().load(url('textures/earth-day-1k.webp'), texture => {
